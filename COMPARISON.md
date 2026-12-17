@@ -30,6 +30,51 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
 | Honeycomb | logs, traces | kept | **No**, merged | `A` |
 | Fluent Bit -> Elasticsearch | logs | n/a | Only the body is sent | None of the three is sent |
 
+## Key names and values in one table
+
+The column headers are the input: the same key set on different levels. Each cell is how it is stored with default settings, as `key=value`.
+
+- Two entries in a cell mean the value is stored or readable under both names.
+- **lost** means the value is not stored. If another value took its place, that one is shown after it.
+- `team` stands for any custom attribute. "Signal" means the log record, the data point or the span.
+- `x['y']` means key `y` inside `x`, whatever the real storage or query syntax is.
+
+| Group | Project | Signal | resource `service.name=checkout` | resource `team=payments` | scope `team=platform` | signal `service.name=cart-worker` | signal `team=cart` |
+|---|---|---|---|---|---|---|---|
+| **CNCF graduated** | **Prometheus** | metrics | `job=checkout` | `team=payments` on `target_info` | lost | `service_name=cart-worker` | `team=cart` |
+|  | **Fluentd (Fluent Bit to Elasticsearch)** | logs | lost | lost | lost | lost | lost |
+|  | **Jaeger (Elasticsearch storage)** | traces | `process.serviceName=checkout` | `process.tags['team']=payments` | lost | `tags['service.name']=cart-worker` | `tags['team']=cart` |
+| **Vendors and other projects** | **Grafana** | metrics (Mimir) | `job=checkout` | `team=payments` on `target_info` | lost | `service_name=cart-worker` | `team=cart` |
+|  |  | logs (Loki) | `service_name=checkout` | one value only, see [Loki](#loki) | one value only, see [Loki](#loki) | `service_name_extracted=cart-worker` | one value only, see [Loki](#loki) |
+|  |  | traces (Tempo) | `resource.service.name=checkout` | `resource.team=payments` | `instrumentation.team=platform` | `span.service.name=cart-worker` | `span.team=cart` |
+|  | **Elasticsearch** | metrics | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  |  | logs | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  |  | traces | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  | **OpenSearch** | metrics | `resource.service.name=checkout`, `serviceName=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  |  | logs | `resource.service.name=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  |  | traces | `resource.service.name=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
+|  | **ClickHouse** | metrics | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `Attributes['service.name']=cart-worker` | `Attributes['team']=cart` |
+|  |  | logs | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `LogAttributes['service.name']=cart-worker` | `LogAttributes['team']=cart` |
+|  |  | traces | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `SpanAttributes['service.name']=cart-worker` | `SpanAttributes['team']=cart` |
+|  | **SigNoz** | metrics | `resource_attrs['service.name']=checkout`, `labels['service.name']=checkout` | `resource_attrs['team']=payments`, `labels['team']=payments` | `scope_attrs['team']=platform` | `attrs['service.name']=cart-worker` | `attrs['team']=cart` |
+|  |  | logs | `resources_string['service.name']=checkout` | `resources_string['team']=payments` | `scope_string['team']=platform` | `attributes_string['service.name']=cart-worker` | `attributes_string['team']=cart` |
+|  |  | traces | `resources_string['service.name']=checkout` | `resources_string['team']=payments` | `scope.attributes.team=platform` | `attributes_string['service.name']=cart-worker` | `attributes_string['team']=cart` |
+|  | **Datadog** | metrics | `service=checkout` | lost, not a known name | `team=platform` | `service.name=cart-worker` | `team=cart` |
+|  |  | logs | `service=checkout`, `service.name=checkout` | lost, `team=platform` | `team=platform` | lost, `service.name=checkout` | lost, `team=platform` |
+|  |  | traces | lost, `service=cart-worker` | lost, `team=platform` | `team=platform` | `service=cart-worker` | lost, `team=platform` |
+|  | **Honeycomb** | metrics | not found in source | not found in source | not found in source | not found in source | not found in source |
+|  |  | logs | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `team=cart` | lost, `team=cart` | `service.name=cart-worker` | `team=cart` |
+|  |  | traces | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `team=cart` | lost, `team=cart` | `service.name=cart-worker` | `team=cart` |
+
+Notes:
+
+- **Prometheus, Mimir, Loki:** dots in names become `_`.
+- **Fluentd:** the graduated CNCF project is Fluentd, and Fluent Bit is part of it. The result here is for Fluent Bit. Fluentd itself was not read.
+- **Jaeger:** shown with Elasticsearch storage. The default in-memory storage and ClickHouse keep the scope value too, see [Jaeger](#jaeger).
+- **Elasticsearch:** the short name reads the resource value when levels conflict.
+- **Datadog metrics:** known resource names are kept, often renamed (`env`, `pod_name`). Both `team` tags are sent, so the metric has `team` twice.
+- **Honeycomb metrics:** no code for them was found in its library.
+
 ## Main findings
 
 - **There is no common precedence.** The record wins in Honeycomb, the resource wins in Elasticsearch short names and SigNoz metrics, and the scope wins in Datadog traces and logs.
@@ -72,8 +117,25 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
   - Scope name and version become `scope_name` and `scope_version`.
   - Missing `service.name` falls back to another label, then `unknown_service`. [labels.go:143-155](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/loghttp/push/otlplabels/labels.go#L143-L155)
 - **Conflict, index label vs log or scope attribute:** the label keeps its name. The other value is shown as `<name>_extracted`. [labels.go:435-447](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/labels.go#L435-L447)
-- **Conflict, both in structured metadata** (such as `env.id`): the push code appends all values without removing duplicates, in the order log, resource, scope. At query time the builder keeps one value per name, the last one it sees. [labels.go:413-419](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/labels.go#L413-L419)
-  - The entries are sorted by name in between, and I did not find a rule for ties. **Treat the winner as undefined; check in the bench.**
+- **Conflict, both in structured metadata** (such as `env.id`): all values are stored, but **a query sees only one**. Each value read overwrites the one before, and filters run after that. [labels.go:413-419](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/labels.go#L413-L419), [pipeline.go:355-368](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/pipeline.go#L355-L368)
+  - Values are added in the order log, resource, scope, then sorted by name only, and the last one wins. [otlp.go:369-370](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/loghttp/push/otlp.go#L369-L370), [symbols.go:219](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/chunkenc/symbols.go#L219)
+  - **Up to 12 metadata fields on the line, the scope value wins.** This relies on how Go's sort works today, which Go does not promise to keep.
+  - **Above 12, the winner is unpredictable.** The example in the README has 15.
+  - Loki documents another order, log over scope over resource. It applies only with `-distributor.otlp.defer-attribute-expansion`, which is off by default. [internal_push.go:89-91](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logproto/internal_push.go#L89-L91)
+
+Example: one log line stored with `a=1`, `a=2` and `a=3`, where `a=3` is the last one read:
+
+| Query | Result |
+|---|---|
+| `{...}` | line returned, showing only `a=3` |
+| `{...} \| a="3"` | match |
+| `{...} \| a="1"` or `{...} \| a="2"` | **no match, and no error or warning** |
+| `{...} \| a=~"1\|2"` | no match |
+| `{...} \| a!="3"` | line is left out |
+| `sum by (a) (count_over_time({...}[5m]))` | counted once, under `a=3` |
+
+To avoid it: rename the attribute before sending (for example to `scope.a`), or drop the levels you do not need with `action: drop` in `otlp_config`.
+
 - Different OTel names can also collide, because `a.b` and `a_b` both become `a_b`.
 - Unlike Prometheus, repeated underscores are collapsed and `_x` is not changed to `key_x`.
 
@@ -157,7 +219,7 @@ This is Husky, the translation library. Metrics were not found in it.
 
 Send one record per signal with `env.id` and `service.name` set differently at all three levels, then check:
 
-- Loki: which `env_id` value is returned, and whether it is stable.
+- Loki: which `env_id` value is returned with few fields and with more than 12, and filter on each value.
 - Datadog: scope overwriting span and log values.
 - Elasticsearch: short name returning the resource value.
 - Prometheus vs Mimir: different names for the same metric.

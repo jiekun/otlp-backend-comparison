@@ -132,11 +132,27 @@ What a query returns:
 | `service_name_extracted` | `cart-worker` (log) |
 | `deployment_environment_name` | `production` (resource) |
 | `deployment_environment_name_extracted` | `staging` (log) |
-| `service_version` | one of `1.4.2`, `0.9.0`: **not certain** |
-| `team` | one of `cart`, `payments`, `platform`: **not certain** |
+| `service_version` | only one of `1.4.2`, `0.9.0` shows: `0.9.0` up to 12 fields, else unpredictable |
+| `team` | only one of `cart`, `payments`, `platform` shows: `platform` up to 12 fields, else unpredictable |
 
-- **Why not certain:** all values are stored, then sorted by name only, and the last one read wins. The sort does not promise to keep the order of equal names.
-- Loki does document an order, log over scope over resource, but only in the code that expands attributes later. That needs `-distributor.otlp.defer-attribute-expansion`, which is **off by default**. This example does not use it.
+- **Same name several times:** all values are stored, but **a query sees only one**. Each value read overwrites the one before, and filters run after that. [labels.go:413-419](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/labels.go#L413-L419), [pipeline.go:355-368](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/pipeline.go#L355-L368)
+  - Values are added in the order log, resource, scope, then sorted by name only, and the last one wins. [otlp.go:369-370](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/loghttp/push/otlp.go#L369-L370), [symbols.go:219](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/chunkenc/symbols.go#L219)
+  - **Up to 12 metadata fields on the line, the scope value wins.** This relies on how Go's sort works today, which Go does not promise to keep.
+  - **Above 12, the winner is unpredictable.** The example in the README has 15.
+  - Loki documents another order, log over scope over resource. It applies only with `-distributor.otlp.defer-attribute-expansion`, which is off by default. [internal_push.go:89-91](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logproto/internal_push.go#L89-L91)
+
+Example: one log line stored with `a=1`, `a=2` and `a=3`, where `a=3` is the last one read:
+
+| Query | Result |
+|---|---|
+| `{...}` | line returned, showing only `a=3` |
+| `{...} \| a="3"` | match |
+| `{...} \| a="1"` or `{...} \| a="2"` | **no match, and no error or warning** |
+| `{...} \| a=~"1\|2"` | no match |
+| `{...} \| a!="3"` | line is left out |
+| `sum by (a) (count_over_time({...}[5m]))` | counted once, under `a=3` |
+
+To avoid it: rename the attribute before sending (for example to `scope.a`), or drop the levels you do not need with `action: drop` in `otlp_config`.
 
 Source: all values appended [otlp.go:369-370](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/loghttp/push/otlp.go#L369-L370), sort [symbols.go:219-220](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/chunkenc/symbols.go#L219-L220), `_extracted` [labels.go:435-447](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logql/log/labels.go#L435-L447), documented order [internal_push.go:90-91](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/logproto/internal_push.go#L90-L91), flag [config.go:58](https://github.com/grafana/loki/blob/f9114a7f81215530e5524e3d5e14b781409c8084/pkg/loghttp/push/otlplabels/config.go#L58)
 

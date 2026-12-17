@@ -28,15 +28,53 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
 | Datadog logs | logs | kept, some renamed | **No**, merged | **`S`** |
 | Datadog metrics | metrics | kept, some renamed | **No**, one tag list | `A` and `S` both sent as duplicate tags; `R` only for known keys |
 | Honeycomb | logs, traces | kept | **No**, merged | `A` |
+| Splunk logs, metrics | logs, metrics | kept | **No**, merged; scope dropped | `A` |
+| Splunk traces | traces | kept | Span and resource only | `A` and `R` kept; **`S` lost** |
 | Fluent Bit to Elasticsearch | logs | n/a | Only the body and time are stored | None of the three is stored |
 
 ## Key names and values
 
-One small table per project. The first column is the input: the same key set on different levels. The other columns show how it is stored with default settings, as `key=value`.
+### Example input
 
-- **Also available as** lists extra names for a value that is already in the main table. `-` means there is none.
+Every table below uses this input. It is simplified OTLP, cut down to the attributes that matter here. `signal` stands for the log record, the metric data point or the span; all three carry the same attributes.
+
+```json
+{
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "attributes": {
+      "team": "platform"
+    }
+  },
+  "signal": {
+    "attributes": {
+      "service.name": "cart-worker",
+      "team": "cart"
+    }
+  }
+}
+```
+
+Two keys are set more than once, each time with a different value:
+
+| Key | Resource | Scope | Signal | What it tests |
+|---|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` | a well-known key that many backends treat specially |
+| `team` | `payments` | `platform` | `cart` | any custom key, set on all three levels |
+
+The values differ on purpose, so the value you see tells you which level it came from. The full input, with more attributes, is in each project's README, for example [ClickHouse](ClickHouse/README.md#input).
+
+### How to read the tables
+
+There is one small table per project. The first column is the input from above. The other columns show how it is stored with default settings, as `key=value`.
+
 - **lost** means the value is not stored as an attribute. If another value took its place, that one is shown after it.
-- `team` stands for any custom attribute. "Signal" means the log record, the data point or the span.
+- **Also available as** lists extra names for a value that is already in the main table. `-` means there is none.
 - `x['y']` means key `y` inside `x`, whatever the real storage or query syntax is.
 
 ### CNCF graduated projects
@@ -172,10 +210,24 @@ Also available as:
 
 The dataset is the place the events are stored in, not a field on the event.
 
+### Splunk: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` | `service.name=checkout` |
+| resource `team=payments` | lost, `team=cart` | lost, `team=cart` | `team=payments` |
+| scope `team=platform` | lost, `team=cart` | lost, `team=cart` | lost |
+| signal `service.name=cart-worker` | `service.name=cart-worker` | `service.name=cart-worker` | `attributes.service.name=cart-worker` |
+| signal `team=cart` | `team=cart` | `team=cart` | `attributes.team=cart` |
+
+- This is the Splunk platform through the Collector's `splunk_hec` exporter. It shows what is sent, because Splunk is closed source.
+- The scope is never sent. If only the scope sets a key, it is lost with nothing in its place.
+- Splunk Observability Cloud is a separate product, see [Splunk/README.md](Splunk/README.md#splunk-observability-cloud).
+
 ## Main findings
 
-- **There is no common precedence.** The record wins in Honeycomb, the resource wins in Elasticsearch short names and SigNoz metrics, and the scope wins in Datadog traces and logs.
-- **Data is really lost** where levels are merged: Datadog traces and logs, Honeycomb, and (for scope) Prometheus, Mimir and Jaeger on Elasticsearch.
+- **There is no common precedence.** The record wins in Honeycomb and in Splunk logs and metrics, the resource wins in Elasticsearch short names and SigNoz metrics, and the scope wins in Datadog traces and logs.
+- **Data is really lost** where levels are merged: Datadog traces and logs, Honeycomb, Splunk logs and metrics, and (for scope) Prometheus, Mimir, Jaeger on Elasticsearch and Splunk.
 - **Where all values are kept, the query decides.** Use the scoped form (`resource.x`, `span.x`, `ResourceAttributes['x']`) and not the short name.
 - **`service.name` is the risky key.** Setting it on a record as well as the resource gives different answers per project:
 
@@ -189,6 +241,8 @@ The dataset is the place the events are stored in, not a field on the event.
 | Elasticsearch | short name `service.name` is `R` |
 | Datadog traces | `A` |
 | Honeycomb | dataset from `R`, but field `service.name` is `A` |
+| Splunk logs, metrics | `A` |
+| Splunk traces | field `service.name` is `R`; `A` is in the span's `attributes` |
 
 ## Per project
 
@@ -306,6 +360,15 @@ This is Husky, the translation library. Metrics were not found in it.
 - **Conflict:** record, then scope, then resource. Only the winner is kept. [logs.go:97-106](https://github.com/honeycombio/husky/blob/d378587f3ce29edec8b3a8b6a08e934fd73a27b4/otlp/logs.go#L97-L106), [traces_direct.go:1431-1434](https://github.com/honeycombio/husky/blob/d378587f3ce29edec8b3a8b6a08e934fd73a27b4/otlp/traces_direct.go#L1431-L1434)
 - In logs, attributes also overwrite built-in fields, so a log attribute called `severity` replaces the real one.
 - The dataset comes from the resource `service.name`, even if the record overrides the field.
+
+### Splunk
+
+This is the Splunk platform through the Collector's `splunk_hec` exporter. More in [Splunk/README.md](Splunk/README.md).
+
+- **Default:** names unchanged, no level prefix. The scope is never sent.
+- **Logs and metrics conflict:** resource first, then record on top, so **the record wins**. [logs_to_splunk.go:50-81](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/splunk/logs_to_splunk.go#L50-L81), [metrics_to_splunk.go:244-248](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/splunk/metrics_to_splunk.go#L244-L248)
+- **Traces:** no conflict. Resource attributes go to `fields`, span attributes stay inside the event. [traces_to_splunk.go:50-81](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/splunk/traces_to_splunk.go#L50-L81)
+- So `service.name` can differ between a trace and its own logs. Link them by `trace_id`.
 
 ### Fluent Bit to Elasticsearch
 

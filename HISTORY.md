@@ -36,6 +36,7 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - Fluent Bit: **logs only**, represented by **Fluent Bit -> Elasticsearch**. Claude picked Elasticsearch when asked to choose the most popular storage. Checked 2026-12-17 with a rough GitHub code search for public configs: `es` 1090, `cloudwatch_logs` 442, `loki` 439, `forward` 432, `opensearch` 148.
 - Fluent Bit's OTLP output is not compared (2026-12-17): it passes everything through, so the backend decides the format. An output to a specific storage is compared.
 - Fluentd is left out: no storage backend, and its OTLP input does not rename attributes.
+- Splunk added 2026-12-17 at the user's request: the Splunk platform through `splunk_hec`, because that one exporter covers all three signals. Splunk Observability Cloud is only noted (metrics).
 - ClickHouse server and HyperDX are not cloned: the conversion is in `clickhouseexporter`.
 
 - Source-reading phase: read code only, do not build or run anything. Verify later in the bench.

@@ -30,50 +30,106 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
 | Honeycomb | logs, traces | kept | **No**, merged | `A` |
 | Fluent Bit -> Elasticsearch | logs | n/a | Only the body is sent | None of the three is sent |
 
-## Key names and values in one table
+## Key names and values
 
-The column headers are the input: the same key set on different levels. Each cell is how it is stored with default settings, as `key=value`.
+One small table per project. The first column is the input: the same key set on different levels. The other columns show how it is stored with default settings, as `key=value`.
 
 - Two entries in a cell mean the value is stored or readable under both names.
 - **lost** means the value is not stored. If another value took its place, that one is shown after it.
 - `team` stands for any custom attribute. "Signal" means the log record, the data point or the span.
 - `x['y']` means key `y` inside `x`, whatever the real storage or query syntax is.
 
-| Group | Project | Signal | resource `service.name=checkout` | resource `team=payments` | scope `team=platform` | signal `service.name=cart-worker` | signal `team=cart` |
-|---|---|---|---|---|---|---|---|
-| **CNCF graduated** | **Prometheus** | metrics | `job=checkout` | `team=payments` on `target_info` | lost | `service_name=cart-worker` | `team=cart` |
-|  | **Fluentd (Fluent Bit to Elasticsearch)** | logs | lost | lost | lost | lost | lost |
-|  | **Jaeger (Elasticsearch storage)** | traces | `process.serviceName=checkout` | `process.tags['team']=payments` | lost | `tags['service.name']=cart-worker` | `tags['team']=cart` |
-| **Vendors and other projects** | **Grafana** | metrics (Mimir) | `job=checkout` | `team=payments` on `target_info` | lost | `service_name=cart-worker` | `team=cart` |
-|  |  | logs (Loki) | `service_name=checkout` | one value only, see [Loki](#loki) | one value only, see [Loki](#loki) | `service_name_extracted=cart-worker` | one value only, see [Loki](#loki) |
-|  |  | traces (Tempo) | `resource.service.name=checkout` | `resource.team=payments` | `instrumentation.team=platform` | `span.service.name=cart-worker` | `span.team=cart` |
-|  | **Elasticsearch** | metrics | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  |  | logs | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  |  | traces | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.team=payments`, `team=payments` | `scope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  | **OpenSearch** | metrics | `resource.service.name=checkout`, `serviceName=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  |  | logs | `resource.service.name=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  |  | traces | `resource.service.name=checkout` | `resource.team=payments` | `instrumentationScope.attributes.team=platform` | `attributes.service.name=cart-worker` | `attributes.team=cart` |
-|  | **ClickHouse** | metrics | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `Attributes['service.name']=cart-worker` | `Attributes['team']=cart` |
-|  |  | logs | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `LogAttributes['service.name']=cart-worker` | `LogAttributes['team']=cart` |
-|  |  | traces | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['team']=payments` | `ScopeAttributes['team']=platform` | `SpanAttributes['service.name']=cart-worker` | `SpanAttributes['team']=cart` |
-|  | **SigNoz** | metrics | `resource_attrs['service.name']=checkout`, `labels['service.name']=checkout` | `resource_attrs['team']=payments`, `labels['team']=payments` | `scope_attrs['team']=platform` | `attrs['service.name']=cart-worker` | `attrs['team']=cart` |
-|  |  | logs | `resources_string['service.name']=checkout` | `resources_string['team']=payments` | `scope_string['team']=platform` | `attributes_string['service.name']=cart-worker` | `attributes_string['team']=cart` |
-|  |  | traces | `resources_string['service.name']=checkout` | `resources_string['team']=payments` | `scope.attributes.team=platform` | `attributes_string['service.name']=cart-worker` | `attributes_string['team']=cart` |
-|  | **Datadog** | metrics | `service=checkout` | lost, not a known name | `team=platform` | `service.name=cart-worker` | `team=cart` |
-|  |  | logs | `service=checkout`, `service.name=checkout` | lost, `team=platform` | `team=platform` | lost, `service.name=checkout` | lost, `team=platform` |
-|  |  | traces | lost, `service=cart-worker` | lost, `team=platform` | `team=platform` | `service=cart-worker` | lost, `team=platform` |
-|  | **Honeycomb** | metrics | not found in source | not found in source | not found in source | not found in source | not found in source |
-|  |  | logs | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `team=cart` | lost, `team=cart` | `service.name=cart-worker` | `team=cart` |
-|  |  | traces | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `team=cart` | lost, `team=cart` | `service.name=cart-worker` | `team=cart` |
+### CNCF graduated projects
 
-Notes:
+| Input | Prometheus (metrics) | Fluent Bit to Elasticsearch (logs) | Jaeger with Elasticsearch (traces) |
+|---|---|---|---|
+| resource `service.name=checkout` | `job=checkout` | lost | `process.serviceName=checkout` |
+| resource `team=payments` | `team=payments` on `target_info` | lost | `process.tags['team']=payments` |
+| scope `team=platform` | lost | lost | lost |
+| signal `service.name=cart-worker` | `service_name=cart-worker` | lost | `tags['service.name']=cart-worker` |
+| signal `team=cart` | `team=cart` | lost | `tags['team']=cart` |
 
-- **Prometheus, Mimir, Loki:** dots in names become `_`.
-- **Fluentd:** the graduated CNCF project is Fluentd, and Fluent Bit is part of it. The result here is for Fluent Bit. Fluentd itself was not read.
-- **Jaeger:** shown with Elasticsearch storage. The default in-memory storage and ClickHouse keep the scope value too, see [Jaeger](#jaeger).
-- **Elasticsearch:** the short name reads the resource value when levels conflict.
-- **Datadog metrics:** known resource names are kept, often renamed (`env`, `pod_name`). Both `team` tags are sent, so the metric has `team` twice.
-- **Honeycomb metrics:** no code for them was found in its library.
+- Prometheus: dots in names become `_`.
+- Fluentd: the graduated CNCF project is Fluentd, and Fluent Bit is part of it. The result here is for Fluent Bit. Fluentd itself was not read.
+- Jaeger: shown with Elasticsearch storage. The default in-memory storage and ClickHouse keep the scope value too, see [Jaeger](#jaeger).
+
+### Grafana: stored values
+
+| Input | Mimir (metrics) | Loki (logs) | Tempo (traces) |
+|---|---|---|---|
+| resource `service.name=checkout` | `job=checkout` | `service_name=checkout` | `resource.service.name=checkout` |
+| resource `team=payments` | `team=payments` on `target_info` | one value only, see [Loki](#loki) | `resource.team=payments` |
+| scope `team=platform` | lost | one value only, see [Loki](#loki) | `instrumentation.team=platform` |
+| signal `service.name=cart-worker` | `service_name=cart-worker` | `service_name_extracted=cart-worker` | `span.service.name=cart-worker` |
+| signal `team=cart` | `team=cart` | one value only, see [Loki](#loki) | `span.team=cart` |
+
+- Mimir and Loki: dots in names become `_`.
+
+### Elasticsearch: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` |
+| resource `team=payments` | `resource.attributes.team=payments`, `team=payments` | `resource.attributes.team=payments`, `team=payments` | `resource.attributes.team=payments`, `team=payments` |
+| scope `team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` |
+| signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
+| signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
+
+- The short name reads the resource value when levels conflict.
+
+### OpenSearch: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `resource.service.name=checkout`, `serviceName=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` |
+| resource `team=payments` | `resource.team=payments` | `resource.team=payments` | `resource.team=payments` |
+| scope `team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` |
+| signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
+| signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
+
+### ClickHouse: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` |
+| resource `team=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` |
+| scope `team=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` |
+| signal `service.name=cart-worker` | `Attributes['service.name']=cart-worker` | `LogAttributes['service.name']=cart-worker` | `SpanAttributes['service.name']=cart-worker` |
+| signal `team=cart` | `Attributes['team']=cart` | `LogAttributes['team']=cart` | `SpanAttributes['team']=cart` |
+
+### SigNoz: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `resource_attrs['service.name']=checkout`, `labels['service.name']=checkout` | `resources_string['service.name']=checkout` | `resources_string['service.name']=checkout` |
+| resource `team=payments` | `resource_attrs['team']=payments`, `labels['team']=payments` | `resources_string['team']=payments` | `resources_string['team']=payments` |
+| scope `team=platform` | `scope_attrs['team']=platform` | `scope_string['team']=platform` | `scope.attributes.team=platform` |
+| signal `service.name=cart-worker` | `attrs['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` |
+| signal `team=cart` | `attrs['team']=cart` | `attributes_string['team']=cart` | `attributes_string['team']=cart` |
+
+### Datadog: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `service=checkout` | `service=checkout`, `service.name=checkout` | lost, `service=cart-worker` |
+| resource `team=payments` | lost, not a known name | lost, `team=platform` | lost, `team=platform` |
+| scope `team=platform` | `team=platform` | `team=platform` | `team=platform` |
+| signal `service.name=cart-worker` | `service.name=cart-worker` | lost, `service.name=checkout` | `service=cart-worker` |
+| signal `team=cart` | `team=cart` | lost, `team=platform` | lost, `team=platform` |
+
+- Metrics: known resource names are kept, often renamed (`env`, `pod_name`). Both `team` tags are sent, so the metric has `team` twice.
+
+### Honeycomb: stored values
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | not found in source | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `service.name=cart-worker`; dataset is `checkout` |
+| resource `team=payments` | not found in source | lost, `team=cart` | lost, `team=cart` |
+| scope `team=platform` | not found in source | lost, `team=cart` | lost, `team=cart` |
+| signal `service.name=cart-worker` | not found in source | `service.name=cart-worker` | `service.name=cart-worker` |
+| signal `team=cart` | not found in source | `team=cart` | `team=cart` |
+
+- Metrics: no code for them was found in its library.
 
 ## Main findings
 

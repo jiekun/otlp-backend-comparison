@@ -1,0 +1,232 @@
+# OpenSearch: how OTLP is stored
+
+No OTLP endpoint was found in OpenSearch itself. This covers `opensearchexporter` in the OTel Collector, default mapping `ss4o`.
+
+Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+
+## Worked example: same attribute on several layers
+
+Worked out by reading the source at the commits in `repos.txt`. **Not tested by running it.** Default config. Fields that do not matter here are left out.
+
+### Input
+
+The same input is used in every project README, showing only the signals the project stores. This is simplified OTLP: attributes are plain maps and time is readable text. It is not a payload to send as is.
+
+```json
+{
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "service.version": "1.4.2",
+      "service.instance.id": "checkout-1",
+      "deployment.environment.name": "production",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  },
+  "logRecord": {
+    "time": "2025-10-09T08:53:20Z",
+    "severityNumber": 9,
+    "severityText": "INFO",
+    "body": "cart updated",
+    "traceId": "0af7651916cd43dd8448eb211c80319c",
+    "spanId": "b7ad6b7169203331",
+    "attributes": {
+      "service.name": "cart-worker",
+      "deployment.environment.name": "staging",
+      "team": "cart",
+      "order.id": 42
+    }
+  },
+  "span": {
+    "name": "POST /cart",
+    "kind": "SERVER",
+    "traceId": "0af7651916cd43dd8448eb211c80319c",
+    "spanId": "b7ad6b7169203331",
+    "startTime": "2025-10-09T08:53:20Z",
+    "duration": "50ms",
+    "attributes": {
+      "service.name": "cart-worker",
+      "deployment.environment.name": "staging",
+      "team": "cart",
+      "http.request.method": "POST",
+      "http.route": "/cart"
+    }
+  },
+  "metric": {
+    "name": "http.server.requests",
+    "type": "sum, monotonic, cumulative",
+    "unit": "{request}",
+    "dataPoint": {
+      "value": 42,
+      "attributes": {
+        "service.name": "cart-worker",
+        "deployment.environment.name": "staging",
+        "team": "cart",
+        "http.request.method": "POST"
+      }
+    }
+  }
+}
+```
+
+| Key | Resource | Scope | Record |
+|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` |
+| `deployment.environment.name` | `production` | - | `staging` |
+| `service.version` | `1.4.2` | `0.9.0` | - |
+| `team` | `payments` | `platform` | `cart` |
+
+Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+
+### Logs
+
+Index `ss4o_logs-default-namespace`:
+
+```json
+{
+  "@timestamp": "2025-10-09T08:53:20Z",
+  "body": "cart updated",
+  "severity": {
+    "text": "INFO",
+    "number": 9
+  },
+  "traceId": "0af7651916cd43dd8448eb211c80319c",
+  "spanId": "b7ad6b7169203331",
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "order.id": 42,
+    "data_stream": {
+      "dataset": "default",
+      "namespace": "namespace",
+      "type": "record"
+    }
+  },
+  "resource": {
+    "service.name": "checkout",
+    "service.version": "1.4.2",
+    "service.instance.id": "checkout-1",
+    "deployment.environment.name": "production",
+    "team": "payments"
+  },
+  "instrumentationScope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  }
+}
+```
+
+### Traces
+
+Index `ss4o_traces-default-namespace`:
+
+```json
+{
+  "@timestamp": "0001-01-01T00:00:00Z",
+  "startTime": "2025-10-09T08:53:20Z",
+  "endTime": "2025-10-09T08:53:20.05Z",
+  "name": "POST /cart",
+  "kind": "Server",
+  "traceId": "0af7651916cd43dd8448eb211c80319c",
+  "spanId": "b7ad6b7169203331",
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "http.request.method": "POST",
+    "http.route": "/cart",
+    "data_stream": {
+      "dataset": "default",
+      "namespace": "namespace",
+      "type": "span"
+    }
+  },
+  "resource": {
+    "service.name": "checkout",
+    "service.version": "1.4.2",
+    "service.instance.id": "checkout-1",
+    "deployment.environment.name": "production",
+    "team": "payments"
+  },
+  "instrumentationScope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  }
+}
+```
+
+### Metrics
+
+Index `ss4o_metrics-default-namespace`:
+
+```json
+{
+  "@timestamp": "2025-10-09T08:53:20Z",
+  "name": "http.server.requests",
+  "unit": "{request}",
+  "kind": "SUM",
+  "monotonic": true,
+  "value@int": 42,
+  "serviceName": "checkout",
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "http.request.method": "POST",
+    "data_stream": {
+      "dataset": "default",
+      "namespace": "namespace",
+      "type": "metric"
+    }
+  },
+  "resource": {
+    "service.name": "checkout",
+    "service.version": "1.4.2",
+    "service.instance.id": "checkout-1",
+    "deployment.environment.name": "production",
+    "team": "payments"
+  },
+  "instrumentationScope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  }
+}
+```
+
+### What you see
+
+| Key | `resource.<key>` | `instrumentationScope.attributes.<key>` | `attributes.<key>` |
+|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` |
+| `deployment.environment.name` | `production` | - | `staging` |
+| `service.version` | `1.4.2` | `0.9.0` | - |
+| `team` | `payments` | `platform` | `cart` |
+
+- Nothing is lost. You must always use the full path.
+- **Span `@timestamp` is the zero date (year 1).** The exporter has the field but sets it only for logs and metrics. Use `startTime` for spans.
+- **Only metrics get a top-level `serviceName`**, taken from the resource. Logs and traces do not.
+- `attributes.data_stream` is added by the exporter by default. It was not in the input.
+- Elasticsearch uses `resource.attributes.<key>` and `trace_id`; this uses `resource.<key>` and `traceId`. Queries cannot be moved as is.
+
+Source: logs [encoder.go:125-169](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/exporter/opensearchexporter/encoder.go#L125-L169), traces [encoder.go:217-295](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/exporter/opensearchexporter/encoder.go#L217-L295), metrics [metrics_encoder.go:44-85](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/exporter/opensearchexporter/metrics_encoder.go#L44-L85), default index parts [config.go:19-22](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/exporter/opensearchexporter/config.go#L19-L22)

@@ -20,6 +20,9 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 
 - [x] Repos cloned and grouped by brand
 - [x] Fluent Bit investigated and scoped
+- [x] Prometheus source reading: see `Prometheus/README.md`
+- [x] Default mapping and attribute conflicts for all projects: see `COMPARISON.md`
+- [x] Worked example (one shared input, output per signal) in every `<Brand>/README.md`. Read from source, not tested. **Waiting for review**; after approval, summarise into the root `README.md`
 - [ ] **Next: full comparison table across all projects, with a source reference per cell** (proposed, not started)
 - [ ] Later: design the bench, then add Docker Compose files under `deployment/` so anyone can reproduce it
 - [ ] Open: clone core `open-telemetry/opentelemetry-collector` into `OpenTelemetry/`? It holds the standard `otlpreceiver`, which Tempo, Jaeger, SigNoz, Datadog Agent and ClickStack use. Offered, not answered.
@@ -33,6 +36,10 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - Fluent Bit: **logs only**, represented by **Fluent Bit -> Elasticsearch**. Claude picked Elasticsearch when asked to choose the most popular storage. This is a judgment call without usage data; Loki is the runner-up.
 - Fluentd is left out: no storage backend, and its OTLP input does not rename attributes.
 - ClickHouse server and HyperDX are not cloned: the conversion is in `clickhouseexporter`.
+
+- Source-reading phase: read code only, do not build or run anything. Verify later in the bench.
+- Two questions for every project: the default OTLP mapping without extra flags, and what happens when resource, scope and record attributes conflict.
+- Per-brand findings go in `<Brand>/README.md`, with links to the source.
 
 ## Findings
 

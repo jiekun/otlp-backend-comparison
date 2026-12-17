@@ -1,0 +1,232 @@
+# Elasticsearch: how OTLP is stored
+
+This covers the OTLP endpoint built into Elasticsearch (`/_otlp/v1/logs`, `/traces`, `/metrics`), not the Collector exporter.
+
+Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+
+## Worked example: same attribute on several layers
+
+Worked out by reading the source at the commits in `repos.txt`. **Not tested by running it.** Default config. Fields that do not matter here are left out.
+
+### Input
+
+The same input is used in every project README, showing only the signals the project stores. This is simplified OTLP: attributes are plain maps and time is readable text. It is not a payload to send as is.
+
+```json
+{
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "service.version": "1.4.2",
+      "service.instance.id": "checkout-1",
+      "deployment.environment.name": "production",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  },
+  "logRecord": {
+    "time": "2025-10-09T08:53:20Z",
+    "severityNumber": 9,
+    "severityText": "INFO",
+    "body": "cart updated",
+    "traceId": "0af7651916cd43dd8448eb211c80319c",
+    "spanId": "b7ad6b7169203331",
+    "attributes": {
+      "service.name": "cart-worker",
+      "deployment.environment.name": "staging",
+      "team": "cart",
+      "order.id": 42
+    }
+  },
+  "span": {
+    "name": "POST /cart",
+    "kind": "SERVER",
+    "traceId": "0af7651916cd43dd8448eb211c80319c",
+    "spanId": "b7ad6b7169203331",
+    "startTime": "2025-10-09T08:53:20Z",
+    "duration": "50ms",
+    "attributes": {
+      "service.name": "cart-worker",
+      "deployment.environment.name": "staging",
+      "team": "cart",
+      "http.request.method": "POST",
+      "http.route": "/cart"
+    }
+  },
+  "metric": {
+    "name": "http.server.requests",
+    "type": "sum, monotonic, cumulative",
+    "unit": "{request}",
+    "dataPoint": {
+      "value": 42,
+      "attributes": {
+        "service.name": "cart-worker",
+        "deployment.environment.name": "staging",
+        "team": "cart",
+        "http.request.method": "POST"
+      }
+    }
+  }
+}
+```
+
+| Key | Resource | Scope | Record |
+|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` |
+| `deployment.environment.name` | `production` | - | `staging` |
+| `service.version` | `1.4.2` | `0.9.0` | - |
+| `team` | `payments` | `platform` | `cart` |
+
+Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+
+Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `metrics-generic.otel-default`.
+
+### Logs
+
+```json
+{
+  "@timestamp": 1760000000000,
+  "severity_number": 9,
+  "severity_text": "INFO",
+  "trace_id": "0af7651916cd43dd8448eb211c80319c",
+  "span_id": "b7ad6b7169203331",
+  "data_stream": {
+    "type": "logs",
+    "dataset": "generic.otel",
+    "namespace": "default"
+  },
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "service.version": "1.4.2",
+      "service.instance.id": "checkout-1",
+      "deployment.environment.name": "production",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  },
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "order.id": 42
+  },
+  "body": {
+    "text": "cart updated"
+  }
+}
+```
+
+### Traces
+
+```json
+{
+  "@timestamp": 1760000000000,
+  "trace_id": "0af7651916cd43dd8448eb211c80319c",
+  "span_id": "b7ad6b7169203331",
+  "name": "POST /cart",
+  "kind": "Server",
+  "duration": 50000000,
+  "data_stream": {
+    "type": "traces",
+    "dataset": "generic.otel",
+    "namespace": "default"
+  },
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "service.version": "1.4.2",
+      "service.instance.id": "checkout-1",
+      "deployment.environment.name": "production",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  },
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "http.request.method": "POST",
+    "http.route": "/cart"
+  }
+}
+```
+
+### Metrics
+
+```json
+{
+  "@timestamp": 1760000000000,
+  "data_stream": {
+    "type": "metrics",
+    "dataset": "generic.otel",
+    "namespace": "default"
+  },
+  "resource": {
+    "attributes": {
+      "service.name": "checkout",
+      "service.version": "1.4.2",
+      "service.instance.id": "checkout-1",
+      "deployment.environment.name": "production",
+      "team": "payments"
+    }
+  },
+  "scope": {
+    "name": "github.com/acme/cart-lib",
+    "version": "0.9.0",
+    "attributes": {
+      "service.version": "0.9.0",
+      "team": "platform"
+    }
+  },
+  "attributes": {
+    "service.name": "cart-worker",
+    "deployment.environment.name": "staging",
+    "team": "cart",
+    "http.request.method": "POST"
+  },
+  "unit": "{request}",
+  "temporality": "cumulative",
+  "metrics": {
+    "http.server.requests": 42
+  }
+}
+```
+
+### What you see
+
+The same for all three signals:
+
+| Key | `resource.attributes.<key>` | `scope.attributes.<key>` | `attributes.<key>` | Short name `<key>` |
+|---|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` | `checkout` |
+| `deployment.environment.name` | `production` | - | `staging` | `production` |
+| `service.version` | `1.4.2` | `0.9.0` | - | `1.4.2` |
+| `team` | `payments` | `platform` | `cart` | `payments` |
+
+- Nothing is lost.
+- **The short name reads the resource value**, the opposite of unscoped TraceQL in Tempo.
+- The rule is the same for logs, traces and metrics, so the short name is safe for correlation inside Elasticsearch.
+
+Source: logs [LogDocumentBuilder.java:49-74](https://github.com/elastic/elasticsearch/blob/0dd8e85ee1a567ed99703f01daaa7210db690047/x-pack/plugin/otel-data/src/main/java/org/elasticsearch/xpack/oteldata/otlp/docbuilder/LogDocumentBuilder.java#L49-L74), traces [SpanDocumentBuilder.java:50-72](https://github.com/elastic/elasticsearch/blob/0dd8e85ee1a567ed99703f01daaa7210db690047/x-pack/plugin/otel-data/src/main/java/org/elasticsearch/xpack/oteldata/otlp/docbuilder/SpanDocumentBuilder.java#L50-L72), metrics [MetricDocumentBuilder.java:47-79](https://github.com/elastic/elasticsearch/blob/0dd8e85ee1a567ed99703f01daaa7210db690047/x-pack/plugin/otel-data/src/main/java/org/elasticsearch/xpack/oteldata/otlp/docbuilder/MetricDocumentBuilder.java#L47-L79), short name priority [otel@mappings.yaml:24-58](https://github.com/elastic/elasticsearch/blob/0dd8e85ee1a567ed99703f01daaa7210db690047/x-pack/plugin/otel-data/src/main/resources/component-templates/otel%40mappings.yaml#L24-L58)

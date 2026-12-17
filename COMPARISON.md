@@ -34,8 +34,8 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
 
 One small table per project. The first column is the input: the same key set on different levels. The other columns show how it is stored with default settings, as `key=value`.
 
-- Two entries in a cell mean the value is stored or readable under both names.
-- **lost** means the value is not stored. If another value took its place, that one is shown after it.
+- **Also available as** lists extra names for a value that is already in the main table. `-` means there is none.
+- **lost** means the value is not stored as an attribute. If another value took its place, that one is shown after it.
 - `team` stands for any custom attribute. "Signal" means the log record, the data point or the span.
 - `x['y']` means key `y` inside `x`, whatever the real storage or query syntax is.
 
@@ -69,49 +69,75 @@ One small table per project. The first column is the input: the same key set on 
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` | `resource.attributes.service.name=checkout`, `service.name=checkout` |
-| resource `team=payments` | `resource.attributes.team=payments`, `team=payments` | `resource.attributes.team=payments`, `team=payments` | `resource.attributes.team=payments`, `team=payments` |
+| resource `service.name=checkout` | `resource.attributes.service.name=checkout` | `resource.attributes.service.name=checkout` | `resource.attributes.service.name=checkout` |
+| resource `team=payments` | `resource.attributes.team=payments` | `resource.attributes.team=payments` | `resource.attributes.team=payments` |
 | scope `team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` |
 | signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
 | signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
 
-- The short name reads the resource value when levels conflict.
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `service.name=checkout` | `service.name=checkout` | `service.name=checkout` |
+| resource `team=payments` | `team=payments` | `team=payments` | `team=payments` |
+
+The short name reads the resource value, even when the scope or the signal sets the same key.
 
 ### OpenSearch: stored values
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource.service.name=checkout`, `serviceName=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` |
+| resource `service.name=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` |
 | resource `team=payments` | `resource.team=payments` | `resource.team=payments` | `resource.team=payments` |
 | scope `team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` |
 | signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
 | signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
 
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `serviceName=checkout` | - | - |
+
 ### ClickHouse: stored values
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` | `ServiceName=checkout`, `ResourceAttributes['service.name']=checkout` |
+| resource `service.name=checkout` | `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['service.name']=checkout` |
 | resource `team=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` |
 | scope `team=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` |
 | signal `service.name=cart-worker` | `Attributes['service.name']=cart-worker` | `LogAttributes['service.name']=cart-worker` | `SpanAttributes['service.name']=cart-worker` |
 | signal `team=cart` | `Attributes['team']=cart` | `LogAttributes['team']=cart` | `SpanAttributes['team']=cart` |
 
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `ServiceName=checkout` | `ServiceName=checkout` | `ServiceName=checkout` |
+
 ### SigNoz: stored values
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource_attrs['service.name']=checkout`, `labels['service.name']=checkout` | `resources_string['service.name']=checkout` | `resources_string['service.name']=checkout` |
-| resource `team=payments` | `resource_attrs['team']=payments`, `labels['team']=payments` | `resources_string['team']=payments` | `resources_string['team']=payments` |
+| resource `service.name=checkout` | `resource_attrs['service.name']=checkout` | `resources_string['service.name']=checkout` | `resources_string['service.name']=checkout` |
+| resource `team=payments` | `resource_attrs['team']=payments` | `resources_string['team']=payments` | `resources_string['team']=payments` |
 | scope `team=platform` | `scope_attrs['team']=platform` | `scope_string['team']=platform` | `scope.attributes.team=platform` |
 | signal `service.name=cart-worker` | `attrs['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` |
 | signal `team=cart` | `attrs['team']=cart` | `attributes_string['team']=cart` | `attributes_string['team']=cart` |
+
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | `labels['service.name']=checkout` | - | - |
+| resource `team=payments` | `labels['team']=payments` | - | - |
 
 ### Datadog: stored values
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `service=checkout` | `service=checkout`, `service.name=checkout` | lost, `service=cart-worker` |
+| resource `service.name=checkout` | `service=checkout` | `service=checkout` | lost, `service=cart-worker` |
 | resource `team=payments` | lost, not a known name | lost, `team=platform` | lost, `team=platform` |
 | scope `team=platform` | `team=platform` | `team=platform` | `team=platform` |
 | signal `service.name=cart-worker` | `service.name=cart-worker` | lost, `service.name=checkout` | `service=cart-worker` |
@@ -119,17 +145,31 @@ One small table per project. The first column is the input: the same key set on 
 
 - Metrics: known resource names are kept, often renamed (`env`, `pod_name`). Both `team` tags are sent, so the metric has `team` twice.
 
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | - | `service.name=checkout` | - |
+
 ### Honeycomb: stored values
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | not found in source | lost, `service.name=cart-worker`; dataset is `checkout` | lost, `service.name=cart-worker`; dataset is `checkout` |
+| resource `service.name=checkout` | not found in source | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` |
 | resource `team=payments` | not found in source | lost, `team=cart` | lost, `team=cart` |
 | scope `team=platform` | not found in source | lost, `team=cart` | lost, `team=cart` |
 | signal `service.name=cart-worker` | not found in source | `service.name=cart-worker` | `service.name=cart-worker` |
 | signal `team=cart` | not found in source | `team=cart` | `team=cart` |
 
 - Metrics: no code for them was found in its library.
+
+Also available as:
+
+| Input | Metrics | Logs | Traces |
+|---|---|---|---|
+| resource `service.name=checkout` | - | `dataset=checkout` | `dataset=checkout` |
+
+The dataset is the place the events are stored in, not a field on the event.
 
 ## Main findings
 

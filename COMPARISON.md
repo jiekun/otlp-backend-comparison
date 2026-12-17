@@ -28,7 +28,7 @@ Example used below: key `env.id` is `R` on the resource, `S` on the scope and `A
 | Datadog logs | logs | kept, some renamed | **No**, merged | **`S`** |
 | Datadog metrics | metrics | kept, some renamed | **No**, one tag list | `A` and `S` both sent as duplicate tags; `R` only for known keys |
 | Honeycomb | logs, traces | kept | **No**, merged | `A` |
-| Fluent Bit -> Elasticsearch | logs | n/a | Only the body is sent | None of the three is sent |
+| Fluent Bit to Elasticsearch | logs | n/a | Only the body and time are stored | None of the three is stored |
 
 ## Key names and values
 
@@ -49,8 +49,9 @@ One small table per project. The first column is the input: the same key set on 
 | signal `service.name=cart-worker` | `service_name=cart-worker` | lost | `tags['service.name']=cart-worker` |
 | signal `team=cart` | `team=cart` | lost | `tags['team']=cart` |
 
+- Fluent Bit: it has no storage, so it is shown with its Elasticsearch output (`es`). Only the log body and time are stored. Its OTLP output passes everything through and is not compared, see [Fluent/README.md](Fluent/README.md).
+- Fluent Bit with extra settings: a short Lua filter can keep all values, each level under its own name (`resource.attributes.team`, `scope.attributes.team`, `attributes.team`). It does not need to know which fields conflict. See [the script](Fluent/README.md#with-extra-settings-keep-every-level).
 - Prometheus: dots in names become `_`.
-- Fluentd: the graduated CNCF project is Fluentd, and Fluent Bit is part of it. The result here is for Fluent Bit. Fluentd itself was not read.
 - Jaeger: shown with Elasticsearch storage. The default in-memory storage and ClickHouse keep the scope value too, see [Jaeger](#jaeger).
 
 ### Grafana: stored values
@@ -306,9 +307,9 @@ This is Husky, the translation library. Metrics were not found in it.
 - In logs, attributes also overwrite built-in fields, so a log attribute called `severity` replaces the real one.
 - The dataset comes from the resource `service.name`, even if the record overrides the field.
 
-### Fluent Bit -> Elasticsearch
+### Fluent Bit to Elasticsearch
 
-- **Default:** only the log body is sent. Resource, scope and log attributes stay in metadata the output does not read. See `HISTORY.md`.
+- **Default:** only the log body and time are stored. Resource, scope and log attributes, trace ID, span ID and severity stay in metadata this output does not read. [Fluent/README.md](Fluent/README.md)
 - **Conflict:** does not apply.
 
 ## To verify in the bench

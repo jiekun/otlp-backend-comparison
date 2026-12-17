@@ -1,6 +1,10 @@
-# Fluent Bit: how OTLP logs reach Elasticsearch
+# Fluent Bit: what it sends on from OTLP logs
 
-Fluent Bit has no storage of its own. This covers its OpenTelemetry input sent to its Elasticsearch output (`es`), logs only.
+Fluent Bit has no storage of its own, so this shows what it sends on. It covers its OpenTelemetry input with two outputs: OTLP (`opentelemetry`) and Elasticsearch (`es`), logs only.
+
+**In the comparison:** only the Elasticsearch output, because it decides what is stored. The OTLP output passes everything through, so the backend decides.
+
+Use the OTLP output if the backend accepts OTLP: it keeps every attribute. The Elasticsearch output drops them all.
 
 Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
 
@@ -57,7 +61,7 @@ The same input is used in every project README, showing only the signals the pro
 
 Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
 
-### Logs
+### Elasticsearch output
 
 Index `fluent-bit`:
 
@@ -68,7 +72,7 @@ Index `fluent-bit`:
 }
 ```
 
-### What you see
+### What you see with the Elasticsearch output
 
 | Key | Value kept | Lost |
 |---|---|---|
@@ -84,3 +88,54 @@ Index `fluent-bit`:
 - Fluent Bit still holds the attributes as metadata. The Elasticsearch output just does not read it.
 
 Source: body [flb_opentelemetry_logs_proto.c:781-815](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/src/opentelemetry/flb_opentelemetry_logs_proto.c#L781-L815), output reads only the body [es.c:923](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_es/es.c#L923), time field [es.c:958-960](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_es/es.c#L958-L960)
+
+### With extra settings: keep every level
+
+Not default. The `es` output has no option for this, but a Lua filter can copy the attributes into the body. A function with 5 arguments also gets the resource and scope (`group`) and the log metadata. **Not tested by running it.**
+
+```lua
+local function hex(s)
+  return s and (s:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+end
+
+function keep_levels(tag, ts, group, metadata, record)
+  local otlp = metadata.otlp or {}
+  return 1, ts, metadata, {
+    body          = record,
+    resource      = group.resource,
+    scope         = group.scope,
+    attributes    = otlp.attributes,
+    severity_text = otlp.severity_text,
+    trace_id      = hex(otlp.trace_id),  -- raw bytes, so convert to hex
+    span_id       = hex(otlp.span_id),
+  }
+end
+```
+
+The script copies whole levels and names no attribute, so nobody has to know in advance which fields conflict. For `team` set on all three levels:
+
+| Setup | Stored | Which value wins? |
+|---|---|---|
+| No script (default) | no `team` | none, all three are lost |
+| Script above | `resource.attributes.team=payments`, `scope.attributes.team=platform`, `attributes.team=cart` | no conflict, all kept |
+| Script that merges all levels into one flat list | one `team` | the level the script copies last; the others are lost without a warning |
+
+Source: 5 arguments [lua.c:246-249](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/filter_lua/lua.c#L246-L249), values passed to the script [lua.c:559-575](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/filter_lua/lua.c#L559-L575), IDs held as raw bytes [flb_opentelemetry_logs_proto.c:421-439](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/src/opentelemetry/flb_opentelemetry_logs_proto.c#L421-L439)
+
+### OTLP output
+
+The request sent on has the same resource, scope and log record as the input above. Nothing is renamed or merged.
+
+| Key | Resource | Scope | Record |
+|---|---|---|---|
+| `service.name` | `checkout` | - | `cart-worker` |
+| `deployment.environment.name` | `production` | - | `staging` |
+| `service.version` | `1.4.2` | `0.9.0` | - |
+| `team` | `payments` | `platform` | `cart` |
+| trace and span ID, severity | - | - | sent |
+
+- The input keeps resource and scope in a group record and the log attributes in metadata under `otlp`. This output reads both back.
+- The text body is held as `log` inside Fluent Bit and is sent as plain text again.
+- This holds for default settings without filters. Changing `logs_metadata_key` on the input, or a filter that edits records, can change the result. That was not read.
+
+Source: input group record [flb_opentelemetry_logs_proto.c:588-700](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/src/opentelemetry/flb_opentelemetry_logs_proto.c#L588-L700), input log attributes [flb_opentelemetry_logs_proto.c:402-412](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/src/opentelemetry/flb_opentelemetry_logs_proto.c#L402-L412), resource sent [opentelemetry_logs.c:1445-1446](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_opentelemetry/opentelemetry_logs.c#L1445-L1446), scope sent [opentelemetry_logs.c:1564-1571](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_opentelemetry/opentelemetry_logs.c#L1564-L1571), log attributes and IDs sent [opentelemetry_logs.c:725-833](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_opentelemetry/opentelemetry_logs.c#L725-L833), body [opentelemetry_logs.c:319-360](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/out_opentelemetry/opentelemetry_logs.c#L319-L360)

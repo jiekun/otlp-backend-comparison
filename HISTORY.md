@@ -33,7 +33,8 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - If a brand's code lives in the OTel Collector repo, use a virtual folder: `<Brand>/otel-collector/` with symlinks into `OpenTelemetry/`.
 - Prometheus and OpenTelemetry are brands with their own folders. Prometheus being metrics-only is fine.
 - "main" and "master" both mean the repo's default branch.
-- Fluent Bit: **logs only**, represented by **Fluent Bit -> Elasticsearch**. Claude picked Elasticsearch when asked to choose the most popular storage. This is a judgment call without usage data; Loki is the runner-up.
+- Fluent Bit: **logs only**, represented by **Fluent Bit -> Elasticsearch**. Claude picked Elasticsearch when asked to choose the most popular storage. Checked 2026-12-17 with a rough GitHub code search for public configs: `es` 1090, `cloudwatch_logs` 442, `loki` 439, `forward` 432, `opensearch` 148.
+- Fluent Bit's OTLP output is not compared (2026-12-17): it passes everything through, so the backend decides the format. An output to a specific storage is compared.
 - Fluentd is left out: no storage backend, and its OTLP input does not rename attributes.
 - ClickHouse server and HyperDX are not cloned: the conversion is in `clickhouseexporter`.
 

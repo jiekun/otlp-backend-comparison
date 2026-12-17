@@ -1,0 +1,14 @@
+# path  url  commit
+Datadog/datadog-agent https://github.com/DataDog/datadog-agent.git 0c641fd4f517da9b91db393edae978b138a2d30d
+Elastic/elasticsearch https://github.com/elastic/elasticsearch.git 0dd8e85ee1a567ed99703f01daaa7210db690047
+Fluent/fluent-bit https://github.com/fluent/fluent-bit.git e7117a6d3b8dbec1bc51e73d56793377e80e5fc1
+Grafana/loki https://github.com/grafana/loki.git f9114a7f81215530e5524e3d5e14b781409c8084
+Grafana/mimir https://github.com/grafana/mimir.git bec8ca6986816c9edef27b800ea6e1dff86366e8
+Grafana/tempo https://github.com/grafana/tempo.git 589840196ef086221ad39255671533bf9a085d94
+Honeycomb/husky https://github.com/honeycombio/husky.git d378587f3ce29edec8b3a8b6a08e934fd73a27b4
+Honeycomb/refinery https://github.com/honeycombio/refinery.git b71421f41ea1d2b738eb6114d79f8f98c3e220e0
+Jaeger/jaeger https://github.com/jaegertracing/jaeger.git b5f81b7244bc2833543732204fd2cb159dd10bce
+OpenSearch/OpenSearch https://github.com/opensearch-project/OpenSearch.git 94cf73cea8a1da52d5f68d4ded3988bcf2c33e1d
+OpenTelemetry/opentelemetry-collector-contrib https://github.com/open-telemetry/opentelemetry-collector-contrib.git 1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2
+Prometheus/prometheus https://github.com/prometheus/prometheus.git 4c7f3f7a5141e879144af2e08935410c06e6308a
+SigNoz/signoz-otel-collector https://github.com/SigNoz/signoz-otel-collector.git 5e54ed67d9b989b520cf89c5c118816292cc2601

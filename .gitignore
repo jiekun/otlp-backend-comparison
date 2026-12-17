@@ -1,0 +1,20 @@
+# Cloned by scripts/clone-repos.sh, see repos.txt
+/Datadog/datadog-agent/
+/Elastic/elasticsearch/
+/Fluent/fluent-bit/
+/Grafana/loki/
+/Grafana/mimir/
+/Grafana/tempo/
+/Honeycomb/husky/
+/Honeycomb/refinery/
+/Jaeger/jaeger/
+/OpenSearch/OpenSearch/
+/OpenTelemetry/opentelemetry-collector-contrib/
+/Prometheus/prometheus/
+/SigNoz/signoz-otel-collector/
+
+# Local secrets
+.env
+
+# IDE
+.idea/

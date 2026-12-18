@@ -16,22 +16,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "span": {
@@ -42,10 +42,10 @@ The same input is used in every project README, showing only the signals the pro
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -55,15 +55,17 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
+
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
 
 ### Traces, in-memory storage (default)
 
@@ -73,32 +75,32 @@ The OTLP structure is kept, so all values stay on their own level:
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "span": {
     "name": "POST /cart",
     "kind": "Server",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -129,22 +131,22 @@ The OTLP structure is kept, so all values stay on their own level:
     {
       "key": "service.name",
       "type": "string",
-      "value": "cart-worker"
+      "value": "app(test)"
     },
     {
       "key": "deployment.environment.name",
       "type": "string",
-      "value": "staging"
+      "value": "test"
     },
     {
       "key": "environment",
       "type": "string",
-      "value": "canary"
+      "value": "test"
     },
     {
       "key": "team",
       "type": "string",
-      "value": "cart"
+      "value": "ops(test)"
     },
     {
       "key": "http.request.method",
@@ -163,22 +165,22 @@ The OTLP structure is kept, so all values stay on their own level:
     }
   ],
   "process": {
-    "serviceName": "checkout",
+    "serviceName": "app(prod)",
     "tags": [
       {
         "key": "service.version",
         "type": "string",
-        "value": "1.4.2"
+        "value": "1.0(prod)"
       },
       {
         "key": "service.instance.id",
         "type": "string",
-        "value": "checkout-1"
+        "value": "app-1"
       },
       {
         "key": "deployment.environment.name",
         "type": "string",
-        "value": "production"
+        "value": "prod"
       },
       {
         "key": "environment",
@@ -188,7 +190,7 @@ The OTLP structure is kept, so all values stay on their own level:
       {
         "key": "team",
         "type": "string",
-        "value": "payments"
+        "value": "ops(prod)"
       }
     ]
   }
@@ -199,28 +201,28 @@ The OTLP structure is kept, so all values stay on their own level:
 
 ```json
 {
-  "service_name": "checkout",
+  "service_name": "app(prod)",
   "resource_str_attributes": {
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
     "environment": "prod",
-    "team": "payments"
+    "team": "ops(prod)"
   },
   "scope_name": "github.com/acme/cart-lib",
   "scope_version": "0.9.0",
   "scope_str_attributes": {
-    "service.name": "cart-lib",
-    "service.version": "0.9.0",
-    "environment": "test",
-    "team": "platform"
+    "service.name": "app(staging)",
+    "service.version": "1.0(staging)",
+    "environment": "staging",
+    "team": "ops(staging)"
   },
   "str_attributes": {
-    "service.name": "cart-worker",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart",
+    "service.name": "app(test)",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)",
     "http.request.method": "POST",
     "http.route": "/cart"
   }
@@ -233,13 +235,13 @@ The attribute columns are shown as maps for reading. `service.name` is stored tw
 
 | Key | In-memory | Elasticsearch | ClickHouse |
 |---|---|---|---|
-| `service.name` | service is `checkout`; span has `cart-worker`; scope has `cart-lib` | service is `checkout`; tag has `cart-worker`; **`cart-lib` lost** | service is `checkout`; span has `cart-worker`; scope has `cart-lib` |
+| `service.name` | service is `app(prod)`; span has `app(test)`; scope has `app(staging)` | service is `app(prod)`; tag has `app(test)`; **`app(staging)` lost** | service is `app(prod)`; span has `app(test)`; scope has `app(staging)` |
 | `deployment.environment.name` | both kept | both kept | both kept |
-| `environment` | all three kept | `canary` and `prod`; **`test` lost** | all three kept |
-| `service.version` | both kept | `1.4.2`; **`0.9.0` lost** | both kept |
-| `team` | all three kept | `cart` and `payments`; **`platform` lost** | all three kept |
+| `environment` | all three kept | `test` and `prod`; **`staging` lost** | all three kept |
+| `service.version` | both kept | `1.0(prod)`; **`1.0(staging)` lost** | both kept |
+| `team` | all three kept | `ops(test)` and `ops(prod)`; **`ops(staging)` lost** | all three kept |
 
-- The service list shows `checkout`. `cart-worker` can only be found as a tag.
-- A tag search for `team=cart` and one for `team=payments` both find this span, because span and resource are both searched. A search for `team=platform` does not: scope attributes are not searched.
+- The service list shows `app(prod)`. `app(test)` can only be found as a tag.
+- A tag search for `team=ops(test)` and one for `team=ops(prod)` both find this span, because span and resource are both searched. A search for `team=ops(staging)` does not: scope attributes are not searched.
 
 Source: default storage [all-in-one.yaml:39-41](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/cmd/jaeger/internal/all-in-one.yaml#L39-L41), search [filter.go:846-854](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/internal/storage/v2/memory/filter.go#L846-L854), process [to_dbmodel.go:87-105](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/internal/storage/v2/elasticsearch/tracestore/to_dbmodel.go#L87-L105), tags [to_dbmodel.go:175-227](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/internal/storage/v2/elasticsearch/tracestore/to_dbmodel.go#L175-L227), scope [to_dbmodel.go:345-365](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/internal/storage/v2/elasticsearch/tracestore/to_dbmodel.go#L345-L365), ClickHouse [writer.go:61-65](https://github.com/jaegertracing/jaeger/blob/b5f81b7244bc2833543732204fd2cb159dd10bce/internal/storage/v2/clickhouse/tracestore/writer.go#L61-L65)

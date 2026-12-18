@@ -16,22 +16,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -42,10 +42,10 @@ The same input is used in every project README, showing only the signals the pro
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   },
@@ -57,10 +57,10 @@ The same input is used in every project README, showing only the signals the pro
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -70,17 +70,19 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
 
-Both signals go to dataset `checkout`, taken from the resource.
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
+
+Both signals go to dataset `app(prod)`, taken from the resource.
 
 ### Logs
 
@@ -95,12 +97,12 @@ Both signals go to dataset `checkout`, taken from the resource.
   "meta.annotation_type": "span_event",
   "trace.trace_id": "0af7651916cd43dd8448eb211c80319c",
   "trace.parent_id": "b7ad6b7169203331",
-  "service.name": "cart-worker",
-  "service.version": "0.9.0",
-  "service.instance.id": "checkout-1",
-  "deployment.environment.name": "staging",
-  "environment": "canary",
-  "team": "cart",
+  "service.name": "app(test)",
+  "service.version": "1.0(staging)",
+  "service.instance.id": "app-1",
+  "deployment.environment.name": "test",
+  "environment": "test",
+  "team": "ops(test)",
   "library.name": "github.com/acme/cart-lib",
   "library.version": "0.9.0",
   "order.id": 42
@@ -121,12 +123,12 @@ Both signals go to dataset `checkout`, taken from the resource.
   "meta.signal_type": "trace",
   "trace.trace_id": "0af7651916cd43dd8448eb211c80319c",
   "trace.span_id": "b7ad6b7169203331",
-  "service.name": "cart-worker",
-  "service.version": "0.9.0",
-  "service.instance.id": "checkout-1",
-  "deployment.environment.name": "staging",
-  "environment": "canary",
-  "team": "cart",
+  "service.name": "app(test)",
+  "service.version": "1.0(staging)",
+  "service.instance.id": "app-1",
+  "deployment.environment.name": "test",
+  "environment": "test",
+  "team": "ops(test)",
   "library.name": "github.com/acme/cart-lib",
   "library.version": "0.9.0",
   "http.request.method": "POST",
@@ -136,19 +138,21 @@ Both signals go to dataset `checkout`, taken from the resource.
 
 ### Metrics
 
-No metric translation was found in Husky, so there is no example.
+**To be confirmed.** No metric translation was found in Husky or Refinery. Husky only checks the headers of a metrics request and writes the success response ([common.go:260-349](https://github.com/honeycombio/husky/blob/d378587f3ce29edec8b3a8b6a08e934fd73a27b4/otlp/common.go#L260-L349)), so the conversion runs in Honeycomb's closed backend. We will send the example input to Honeycomb's cloud and write down what is stored.
+
+The Collector's `honeycombmarkerexporter` does not help here: it only creates chart markers from log records and sends no telemetry.
 
 ### What you see
 
 | Key | Value kept | Lost |
 |---|---|---|
-| `service.name` | `cart-worker` | `cart-lib`; `checkout`, except as the dataset name |
-| `deployment.environment.name` | `staging` | `production` |
-| `environment` | `canary` | `test`, `prod` |
-| `service.version` | `0.9.0` (scope) | `1.4.2` |
-| `team` | `cart` | `platform`, `payments` |
+| `service.name` | `app(test)` | `app(staging)`; `app(prod)`, except as the dataset name |
+| `deployment.environment.name` | `test` | `prod` |
+| `environment` | `test` | `staging`, `prod` |
+| `service.version` | `1.0(staging)` (scope) | `1.0(prod)` |
+| `team` | `ops(test)` | `ops(staging)`, `ops(prod)` |
 
-- **The dataset says `checkout` while the field says `cart-worker`.**
+- **The dataset says `app(prod)` while the field says `app(test)`.**
 - Logs and traces use the same rule, so they still match each other.
 - A library's own version replaces the real service version, because the scope beats the resource.
 

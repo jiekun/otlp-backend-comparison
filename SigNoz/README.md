@@ -16,22 +16,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -42,10 +42,10 @@ The same input is used in every project README, showing only the signals the pro
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   },
@@ -57,10 +57,10 @@ The same input is used in every project README, showing only the signals the pro
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -72,10 +72,10 @@ The same input is used in every project README, showing only the signals the pro
     "dataPoint": {
       "value": 42,
       "attributes": {
-        "service.name": "cart-worker",
-        "deployment.environment.name": "staging",
-        "environment": "canary",
-        "team": "cart",
+        "service.name": "app(test)",
+        "deployment.environment.name": "test",
+        "environment": "test",
+        "team": "ops(test)",
         "http.request.method": "POST"
       }
     }
@@ -85,15 +85,17 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
+
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
 
 ### Logs
 
@@ -108,26 +110,26 @@ Table `distributed_logs_v2`:
   "severity_number": 9,
   "body": "cart updated",
   "resources_string": {
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
     "environment": "prod",
-    "team": "payments"
+    "team": "ops(prod)"
   },
   "scope_name": "github.com/acme/cart-lib",
   "scope_version": "0.9.0",
   "scope_string": {
-    "service.name": "cart-lib",
-    "service.version": "0.9.0",
-    "environment": "test",
-    "team": "platform"
+    "service.name": "app(staging)",
+    "service.version": "1.0(staging)",
+    "environment": "staging",
+    "team": "ops(staging)"
   },
   "attributes_string": {
-    "service.name": "cart-worker",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart"
+    "service.name": "app(test)",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)"
   },
   "attributes_number": {
     "order.id": 42
@@ -145,28 +147,28 @@ Table `distributed_logs_v2`:
   "kind_string": "Server",
   "duration_nano": 50000000,
   "resources_string": {
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
     "environment": "prod",
-    "team": "payments"
+    "team": "ops(prod)"
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "attributes_string": {
-    "service.name": "cart-worker",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart",
+    "service.name": "app(test)",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)",
     "http.request.method": "POST",
     "http.route": "/cart"
   }
@@ -184,27 +186,27 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
   "temporality": "Cumulative",
   "unit": "{request}",
   "resource_attrs": {
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
     "environment": "prod",
-    "team": "payments"
+    "team": "ops(prod)"
   },
   "scope_attrs": {
-    "service.name": "cart-lib",
-    "service.version": "0.9.0",
-    "environment": "test",
-    "team": "platform",
+    "service.name": "app(staging)",
+    "service.version": "1.0(staging)",
+    "environment": "staging",
+    "team": "ops(staging)",
     "__scope.name__": "github.com/acme/cart-lib",
     "__scope.version__": "0.9.0",
     "__scope.schema_url__": ""
   },
   "attrs": {
-    "service.name": "cart-worker",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart",
+    "service.name": "app(test)",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)",
     "http.request.method": "POST",
     "__temporality__": "Cumulative"
   },
@@ -214,13 +216,13 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
     "__scope.schema_url__": "",
     "__scope.version__": "0.9.0",
     "__temporality__": "Cumulative",
-    "deployment.environment.name": "production",
+    "deployment.environment.name": "prod",
     "environment": "prod",
     "http.request.method": "POST",
-    "service.instance.id": "checkout-1",
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "team": "payments"
+    "service.instance.id": "app-1",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "team": "ops(prod)"
   }
 }
 ```
@@ -229,11 +231,11 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
 
 | Key | Resource | Scope | Record | Merged metric `labels` |
 |---|---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` | `checkout` |
-| `deployment.environment.name` | `production` | - | `staging` | `production` |
-| `environment` | `prod` | `test` | `canary` | `prod` |
-| `service.version` | `1.4.2` | `0.9.0` | - | `1.4.2` |
-| `team` | `payments` | `platform` | `cart` | `payments` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` | `app(prod)` |
+| `deployment.environment.name` | `prod` | - | `test` | `prod` |
+| `environment` | `prod` | `staging` | `test` | `prod` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - | `1.0(prod)` |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` | `ops(prod)` |
 
 - Logs and traces keep every value in its own column.
 - Metrics also keep every value, but **the merged `labels` holds only the resource value** for a repeated key.

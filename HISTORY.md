@@ -39,7 +39,7 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - Splunk added 2026-12-17 at the user's request: the Splunk platform through `splunk_hec`, because that one exporter covers all three signals. Splunk Observability Cloud is only noted (metrics).
 - ClickHouse server and HyperDX are not cloned: the conversion is in `clickhouseexporter`.
 
-- 2026-12-18: the example input sets `service.name` (well-known), `team` and `environment` (custom) on all three levels, each with a different value. `environment` is a plain custom key, separate from `deployment.environment.name`, which stays on resource and record only.
+- 2026-12-18: the example input sets `service.name` (well-known), `team` and `environment` (custom) on all three levels. Every value names its level: `prod` = resource, `staging` = scope, `test` = record, e.g. `service.name=app(test)`, `team=ops(prod)`. `deployment.environment.name` (resource and record only) and `service.version` follow the same rule. Short names keep the focus on the level in brackets.
 - 2026-12-18: `COMPARISON.md` holds only the example input, how to read the tables, and one table per vendor. The overview, findings and per-project rules moved to `SUMMARY.md`.
 - Source-reading phase: read code only, do not build or run anything. Verify later in the bench.
 - Two questions for every project: the default OTLP mapping without extra flags, and what happens when resource, scope and record attributes conflict.
@@ -48,7 +48,7 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 ## Findings
 
 ### Honeycomb
-- Husky is a Go library, not a collector and not AI-specific. It translates OTLP traces, logs and profiles into Honeycomb events. No full metrics translator was found. *(source)*
+- Husky is a Go library, not a collector and not AI-specific. It translates OTLP traces, logs and profiles into Honeycomb events. No full metrics translator was found. *(source)* Honeycomb metrics are **to be confirmed** by sending the example input to Honeycomb's cloud and reading what is stored (decided 2026-12-18).
 - Refinery is the open-source tail-sampling proxy. It accepts OTLP traces and logs and calls Husky to translate. It has no OTLP metrics handler. *(source)*
 - Start at `route/otlp_trace.go` (Refinery) and `otlp/traces_direct.go` (Husky).
 - Honeycomb accepts OTLP directly, and its docs use the standard OTel Collector. *(docs)* The backend is closed source.

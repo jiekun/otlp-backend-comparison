@@ -10,63 +10,63 @@ Every table below uses this input. It is simplified OTLP, cut down to the attrib
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "team": "payments",
+      "service.name": "app(prod)",
+      "team": "ops(prod)",
       "environment": "prod"
     }
   },
   "scope": {
     "attributes": {
-      "service.name": "cart-lib",
-      "team": "platform",
-      "environment": "test"
+      "service.name": "app(staging)",
+      "team": "ops(staging)",
+      "environment": "staging"
     }
   },
   "signal": {
     "attributes": {
-      "service.name": "cart-worker",
-      "team": "cart",
-      "environment": "canary"
+      "service.name": "app(test)",
+      "team": "ops(test)",
+      "environment": "test"
     }
   }
 }
 ```
 
-Three keys are set on all three levels, each time with a different value:
+Three keys are set on all three levels. **Every value names its level:** `prod` means the resource, `staging` the scope and `test` the signal. So `app(test)` is the service name from the signal, and `ops(prod)` is the team from the resource.
 
 | Key | Resource | Scope | Signal | What it tests |
 |---|---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` | a well-known key that many backends treat specially |
-| `team` | `payments` | `platform` | `cart` | a custom key that no backend knows |
-| `environment` | `prod` | `test` | `canary` | another custom key; not `deployment.environment.name` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` | a well-known key that many backends treat specially |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` | a custom key that no backend knows |
+| `environment` | `prod` | `staging` | `test` | another custom key |
 
-The values differ on purpose, so the value you see tells you which level it came from.
+Whatever value you see in a table below, the part in brackets (or the whole value, for `environment`) tells you which level it came from.
 
 <details>
 <summary>Full input, as used in each project's README</summary>
 
-It adds `service.version`, `deployment.environment.name`, scope name and version, IDs, and one log record, span and metric. This is simplified OTLP: attributes are plain maps and time is readable text. It is not a payload to send as is.
+It adds `service.version` and `deployment.environment.name` (same value rule), scope name and version, IDs, and one log record, span and metric. This is simplified OTLP: attributes are plain maps and time is readable text. It is not a payload to send as is.
 
 ```json
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -77,10 +77,10 @@ It adds `service.version`, `deployment.environment.name`, scope name and version
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   },
@@ -92,10 +92,10 @@ It adds `service.version`, `deployment.environment.name`, scope name and version
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -107,10 +107,10 @@ It adds `service.version`, `deployment.environment.name`, scope name and version
     "dataPoint": {
       "value": 42,
       "attributes": {
-        "service.name": "cart-worker",
-        "deployment.environment.name": "staging",
-        "environment": "canary",
-        "team": "cart",
+        "service.name": "app(test)",
+        "deployment.environment.name": "test",
+        "environment": "test",
+        "team": "ops(test)",
         "http.request.method": "POST"
       }
     }
@@ -132,15 +132,15 @@ There is one small table per project. The first column is the input from above. 
 
 | Input | Prometheus (metrics) | Fluent Bit to Elasticsearch (logs) | Jaeger with Elasticsearch (traces) |
 |---|---|---|---|
-| resource `service.name=checkout` | `job=checkout` | lost | `process.serviceName=checkout` |
-| resource `team=payments` | `team=payments` on `target_info` | lost | `process.tags['team']=payments` |
+| resource `service.name=app(prod)` | `job=app(prod)` | lost | `process.serviceName=app(prod)` |
+| resource `team=ops(prod)` | `team=ops(prod)` on `target_info` | lost | `process.tags['team']=ops(prod)` |
 | resource `environment=prod` | `environment=prod` on `target_info` | lost | `process.tags['environment']=prod` |
-| scope `service.name=cart-lib` | lost | lost | lost |
-| scope `team=platform` | lost | lost | lost |
-| scope `environment=test` | lost | lost | lost |
-| signal `service.name=cart-worker` | `service_name=cart-worker` | lost | `tags['service.name']=cart-worker` |
-| signal `team=cart` | `team=cart` | lost | `tags['team']=cart` |
-| signal `environment=canary` | `environment=canary` | lost | `tags['environment']=canary` |
+| scope `service.name=app(staging)` | lost | lost | lost |
+| scope `team=ops(staging)` | lost | lost | lost |
+| scope `environment=staging` | lost | lost | lost |
+| signal `service.name=app(test)` | `service_name=app(test)` | lost | `tags['service.name']=app(test)` |
+| signal `team=ops(test)` | `team=ops(test)` | lost | `tags['team']=ops(test)` |
+| signal `environment=test` | `environment=test` | lost | `tags['environment']=test` |
 
 - Fluent Bit: it has no storage, so it is shown with its Elasticsearch output (`es`). Only the log body and time are stored. Its OTLP output passes everything through and is not compared, see [Fluent/README.md](Fluent/README.md).
 - Fluent Bit with extra settings: a short Lua filter can keep all values, each level under its own name (`resource.attributes.team`, `scope.attributes.team`, `attributes.team`). It does not need to know which fields conflict. See [the script](Fluent/README.md#with-extra-settings-keep-every-level).
@@ -151,40 +151,40 @@ There is one small table per project. The first column is the input from above. 
 
 | Input | Mimir (metrics) | Loki (logs) | Tempo (traces) |
 |---|---|---|---|
-| resource `service.name=checkout` | `job=checkout` | `service_name=checkout` | `resource.service.name=checkout` |
-| resource `team=payments` | `team=payments` on `target_info` | one value only, see below | `resource.team=payments` |
+| resource `service.name=app(prod)` | `job=app(prod)` | `service_name=app(prod)` | `resource.service.name=app(prod)` |
+| resource `team=ops(prod)` | `team=ops(prod)` on `target_info` | one value only, see below | `resource.team=ops(prod)` |
 | resource `environment=prod` | `environment=prod` on `target_info` | one value only, see below | `resource.environment=prod` |
-| scope `service.name=cart-lib` | lost | lost, `service_name_extracted=cart-worker` | `instrumentation.service.name=cart-lib` |
-| scope `team=platform` | lost | one value only, see below | `instrumentation.team=platform` |
-| scope `environment=test` | lost | one value only, see below | `instrumentation.environment=test` |
-| signal `service.name=cart-worker` | `service_name=cart-worker` | `service_name_extracted=cart-worker` | `span.service.name=cart-worker` |
-| signal `team=cart` | `team=cart` | one value only, see below | `span.team=cart` |
-| signal `environment=canary` | `environment=canary` | one value only, see below | `span.environment=canary` |
+| scope `service.name=app(staging)` | lost | lost, `service_name_extracted=app(test)` | `instrumentation.service.name=app(staging)` |
+| scope `team=ops(staging)` | lost | one value only, see below | `instrumentation.team=ops(staging)` |
+| scope `environment=staging` | lost | one value only, see below | `instrumentation.environment=staging` |
+| signal `service.name=app(test)` | `service_name=app(test)` | `service_name_extracted=app(test)` | `span.service.name=app(test)` |
+| signal `team=ops(test)` | `team=ops(test)` | one value only, see below | `span.team=ops(test)` |
+| signal `environment=test` | `environment=test` | one value only, see below | `span.environment=test` |
 
 - Mimir and Loki: dots in names become `_`.
-- Loki, **one value only**: all three values are stored, but a query sees only one, without an error. Up to 12 metadata fields on the line it is the scope value (`team=platform`, `environment=test`); above 12 it is unpredictable. See [SUMMARY.md](SUMMARY.md#loki).
-- Loki, `service_name_extracted`: the opposite rule. The first value read is kept and the scope value is dropped, up to 12 fields. Above 12 it may be `cart-lib` instead.
+- Loki, **one value only**: all three values are stored, but a query sees only one, without an error. Up to 12 metadata fields on the line it is the scope value (`team=ops(staging)`, `environment=staging`); above 12 it is unpredictable. See [SUMMARY.md](SUMMARY.md#loki).
+- Loki, `service_name_extracted`: the opposite rule. The first value read is kept and the scope value is dropped, up to 12 fields. Above 12 it may be `app(staging)` instead.
 
 ## Elasticsearch
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource.attributes.service.name=checkout` | `resource.attributes.service.name=checkout` | `resource.attributes.service.name=checkout` |
-| resource `team=payments` | `resource.attributes.team=payments` | `resource.attributes.team=payments` | `resource.attributes.team=payments` |
+| resource `service.name=app(prod)` | `resource.attributes.service.name=app(prod)` | `resource.attributes.service.name=app(prod)` | `resource.attributes.service.name=app(prod)` |
+| resource `team=ops(prod)` | `resource.attributes.team=ops(prod)` | `resource.attributes.team=ops(prod)` | `resource.attributes.team=ops(prod)` |
 | resource `environment=prod` | `resource.attributes.environment=prod` | `resource.attributes.environment=prod` | `resource.attributes.environment=prod` |
-| scope `service.name=cart-lib` | `scope.attributes.service.name=cart-lib` | `scope.attributes.service.name=cart-lib` | `scope.attributes.service.name=cart-lib` |
-| scope `team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` | `scope.attributes.team=platform` |
-| scope `environment=test` | `scope.attributes.environment=test` | `scope.attributes.environment=test` | `scope.attributes.environment=test` |
-| signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
-| signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
-| signal `environment=canary` | `attributes.environment=canary` | `attributes.environment=canary` | `attributes.environment=canary` |
+| scope `service.name=app(staging)` | `scope.attributes.service.name=app(staging)` | `scope.attributes.service.name=app(staging)` | `scope.attributes.service.name=app(staging)` |
+| scope `team=ops(staging)` | `scope.attributes.team=ops(staging)` | `scope.attributes.team=ops(staging)` | `scope.attributes.team=ops(staging)` |
+| scope `environment=staging` | `scope.attributes.environment=staging` | `scope.attributes.environment=staging` | `scope.attributes.environment=staging` |
+| signal `service.name=app(test)` | `attributes.service.name=app(test)` | `attributes.service.name=app(test)` | `attributes.service.name=app(test)` |
+| signal `team=ops(test)` | `attributes.team=ops(test)` | `attributes.team=ops(test)` | `attributes.team=ops(test)` |
+| signal `environment=test` | `attributes.environment=test` | `attributes.environment=test` | `attributes.environment=test` |
 
 Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `service.name=checkout` | `service.name=checkout` | `service.name=checkout` |
-| resource `team=payments` | `team=payments` | `team=payments` | `team=payments` |
+| resource `service.name=app(prod)` | `service.name=app(prod)` | `service.name=app(prod)` | `service.name=app(prod)` |
+| resource `team=ops(prod)` | `team=ops(prod)` | `team=ops(prod)` | `team=ops(prod)` |
 | resource `environment=prod` | `environment=prod` | `environment=prod` | `environment=prod` |
 
 > **Query-time shortcut, not stored twice.** `service.name` points to `resource.attributes.service.name`.
@@ -197,21 +197,21 @@ Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` | `resource.service.name=checkout` |
-| resource `team=payments` | `resource.team=payments` | `resource.team=payments` | `resource.team=payments` |
+| resource `service.name=app(prod)` | `resource.service.name=app(prod)` | `resource.service.name=app(prod)` | `resource.service.name=app(prod)` |
+| resource `team=ops(prod)` | `resource.team=ops(prod)` | `resource.team=ops(prod)` | `resource.team=ops(prod)` |
 | resource `environment=prod` | `resource.environment=prod` | `resource.environment=prod` | `resource.environment=prod` |
-| scope `service.name=cart-lib` | `instrumentationScope.attributes.service.name=cart-lib` | `instrumentationScope.attributes.service.name=cart-lib` | `instrumentationScope.attributes.service.name=cart-lib` |
-| scope `team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` | `instrumentationScope.attributes.team=platform` |
-| scope `environment=test` | `instrumentationScope.attributes.environment=test` | `instrumentationScope.attributes.environment=test` | `instrumentationScope.attributes.environment=test` |
-| signal `service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` | `attributes.service.name=cart-worker` |
-| signal `team=cart` | `attributes.team=cart` | `attributes.team=cart` | `attributes.team=cart` |
-| signal `environment=canary` | `attributes.environment=canary` | `attributes.environment=canary` | `attributes.environment=canary` |
+| scope `service.name=app(staging)` | `instrumentationScope.attributes.service.name=app(staging)` | `instrumentationScope.attributes.service.name=app(staging)` | `instrumentationScope.attributes.service.name=app(staging)` |
+| scope `team=ops(staging)` | `instrumentationScope.attributes.team=ops(staging)` | `instrumentationScope.attributes.team=ops(staging)` | `instrumentationScope.attributes.team=ops(staging)` |
+| scope `environment=staging` | `instrumentationScope.attributes.environment=staging` | `instrumentationScope.attributes.environment=staging` | `instrumentationScope.attributes.environment=staging` |
+| signal `service.name=app(test)` | `attributes.service.name=app(test)` | `attributes.service.name=app(test)` | `attributes.service.name=app(test)` |
+| signal `team=ops(test)` | `attributes.team=ops(test)` | `attributes.team=ops(test)` | `attributes.team=ops(test)` |
+| signal `environment=test` | `attributes.environment=test` | `attributes.environment=test` | `attributes.environment=test` |
 
 Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `serviceName=checkout` | - | - |
+| resource `service.name=app(prod)` | `serviceName=app(prod)` | - | - |
 
 > **Stored twice**, as a separate field. Metrics only.
 
@@ -219,21 +219,21 @@ Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['service.name']=checkout` | `ResourceAttributes['service.name']=checkout` |
-| resource `team=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` | `ResourceAttributes['team']=payments` |
+| resource `service.name=app(prod)` | `ResourceAttributes['service.name']=app(prod)` | `ResourceAttributes['service.name']=app(prod)` | `ResourceAttributes['service.name']=app(prod)` |
+| resource `team=ops(prod)` | `ResourceAttributes['team']=ops(prod)` | `ResourceAttributes['team']=ops(prod)` | `ResourceAttributes['team']=ops(prod)` |
 | resource `environment=prod` | `ResourceAttributes['environment']=prod` | `ResourceAttributes['environment']=prod` | `ResourceAttributes['environment']=prod` |
-| scope `service.name=cart-lib` | `ScopeAttributes['service.name']=cart-lib` | `ScopeAttributes['service.name']=cart-lib` | `ScopeAttributes['service.name']=cart-lib` |
-| scope `team=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` | `ScopeAttributes['team']=platform` |
-| scope `environment=test` | `ScopeAttributes['environment']=test` | `ScopeAttributes['environment']=test` | `ScopeAttributes['environment']=test` |
-| signal `service.name=cart-worker` | `Attributes['service.name']=cart-worker` | `LogAttributes['service.name']=cart-worker` | `SpanAttributes['service.name']=cart-worker` |
-| signal `team=cart` | `Attributes['team']=cart` | `LogAttributes['team']=cart` | `SpanAttributes['team']=cart` |
-| signal `environment=canary` | `Attributes['environment']=canary` | `LogAttributes['environment']=canary` | `SpanAttributes['environment']=canary` |
+| scope `service.name=app(staging)` | `ScopeAttributes['service.name']=app(staging)` | `ScopeAttributes['service.name']=app(staging)` | `ScopeAttributes['service.name']=app(staging)` |
+| scope `team=ops(staging)` | `ScopeAttributes['team']=ops(staging)` | `ScopeAttributes['team']=ops(staging)` | `ScopeAttributes['team']=ops(staging)` |
+| scope `environment=staging` | `ScopeAttributes['environment']=test` | `ScopeAttributes['environment']=test` | `ScopeAttributes['environment']=test` |
+| signal `service.name=app(test)` | `Attributes['service.name']=app(test)` | `LogAttributes['service.name']=app(test)` | `SpanAttributes['service.name']=app(test)` |
+| signal `team=ops(test)` | `Attributes['team']=ops(test)` | `LogAttributes['team']=ops(test)` | `SpanAttributes['team']=ops(test)` |
+| signal `environment=test` | `Attributes['environment']=test` | `LogAttributes['environment']=test` | `SpanAttributes['environment']=test` |
 
 Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `ServiceName=checkout` | `ServiceName=checkout` | `ServiceName=checkout` |
+| resource `service.name=app(prod)` | `ServiceName=app(prod)` | `ServiceName=app(prod)` | `ServiceName=app(prod)` |
 
 > **Stored twice**, as a separate column. Always the resource value, never the scope or signal one.
 
@@ -241,22 +241,22 @@ Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `resource_attrs['service.name']=checkout` | `resources_string['service.name']=checkout` | `resources_string['service.name']=checkout` |
-| resource `team=payments` | `resource_attrs['team']=payments` | `resources_string['team']=payments` | `resources_string['team']=payments` |
+| resource `service.name=app(prod)` | `resource_attrs['service.name']=app(prod)` | `resources_string['service.name']=app(prod)` | `resources_string['service.name']=app(prod)` |
+| resource `team=ops(prod)` | `resource_attrs['team']=ops(prod)` | `resources_string['team']=ops(prod)` | `resources_string['team']=ops(prod)` |
 | resource `environment=prod` | `resource_attrs['environment']=prod` | `resources_string['environment']=prod` | `resources_string['environment']=prod` |
-| scope `service.name=cart-lib` | `scope_attrs['service.name']=cart-lib` | `scope_string['service.name']=cart-lib` | `scope.attributes.service.name=cart-lib` |
-| scope `team=platform` | `scope_attrs['team']=platform` | `scope_string['team']=platform` | `scope.attributes.team=platform` |
-| scope `environment=test` | `scope_attrs['environment']=test` | `scope_string['environment']=test` | `scope.attributes.environment=test` |
-| signal `service.name=cart-worker` | `attrs['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` | `attributes_string['service.name']=cart-worker` |
-| signal `team=cart` | `attrs['team']=cart` | `attributes_string['team']=cart` | `attributes_string['team']=cart` |
-| signal `environment=canary` | `attrs['environment']=canary` | `attributes_string['environment']=canary` | `attributes_string['environment']=canary` |
+| scope `service.name=app(staging)` | `scope_attrs['service.name']=app(staging)` | `scope_string['service.name']=app(staging)` | `scope.attributes.service.name=app(staging)` |
+| scope `team=ops(staging)` | `scope_attrs['team']=ops(staging)` | `scope_string['team']=ops(staging)` | `scope.attributes.team=ops(staging)` |
+| scope `environment=staging` | `scope_attrs['environment']=test` | `scope_string['environment']=test` | `scope.attributes.environment=staging` |
+| signal `service.name=app(test)` | `attrs['service.name']=app(test)` | `attributes_string['service.name']=app(test)` | `attributes_string['service.name']=app(test)` |
+| signal `team=ops(test)` | `attrs['team']=ops(test)` | `attributes_string['team']=ops(test)` | `attributes_string['team']=ops(test)` |
+| signal `environment=test` | `attrs['environment']=test` | `attributes_string['environment']=test` | `attributes_string['environment']=test` |
 
 Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `labels['service.name']=checkout` | - | - |
-| resource `team=payments` | `labels['team']=payments` | - | - |
+| resource `service.name=app(prod)` | `labels['service.name']=app(prod)` | - | - |
+| resource `team=ops(prod)` | `labels['team']=ops(prod)` | - | - |
 | resource `environment=prod` | `labels['environment']=prod` | - | - |
 
 > **Stored twice**: `labels` is one merged copy of all levels, where the resource wins. Metrics only.
@@ -265,41 +265,42 @@ Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | `service=checkout` | `service=checkout` | lost, `service=cart-worker` |
-| resource `team=payments` | lost, not a known name | lost, `team=platform` | lost, `team=platform` |
-| resource `environment=prod` | lost, not a known name | lost, `environment=test` | lost, `environment=test` |
-| scope `service.name=cart-lib` | `service.name=cart-lib` | `service.name=cart-lib` | `service.name=cart-lib` |
-| scope `team=platform` | `team=platform` | `team=platform` | `team=platform` |
-| scope `environment=test` | `environment=test` | `environment=test` | `environment=test` |
-| signal `service.name=cart-worker` | `service.name=cart-worker` | lost, `service.name=cart-lib` | `service=cart-worker` |
-| signal `team=cart` | `team=cart` | lost, `team=platform` | lost, `team=platform` |
-| signal `environment=canary` | `environment=canary` | lost, `environment=test` | lost, `environment=test` |
+| resource `service.name=app(prod)` | `service=app(prod)` | `service=app(prod)` | lost, `service=app_test` |
+| resource `team=ops(prod)` | lost, not a known name | lost, `team=ops(staging)` | lost, `team=ops(staging)` |
+| resource `environment=prod` | lost, not a known name | lost, `environment=staging` | lost, `environment=staging` |
+| scope `service.name=app(staging)` | `service.name=app(staging)` | `service.name=app(staging)` | `service.name=app(staging)` |
+| scope `team=ops(staging)` | `team=ops(staging)` | `team=ops(staging)` | `team=ops(staging)` |
+| scope `environment=staging` | `environment=staging` | `environment=staging` | `environment=staging` |
+| signal `service.name=app(test)` | `service.name=app(test)` | lost, `service.name=app(staging)` | `service=app_test` |
+| signal `team=ops(test)` | `team=ops(test)` | lost, `team=ops(staging)` | lost, `team=ops(staging)` |
+| signal `environment=test` | `environment=test` | lost, `environment=staging` | lost, `environment=staging` |
 
 - **`service` and `service.name` disagree** in every signal. `service` never reads the scope, but the scope's `service.name` is still stored as a plain attribute or tag.
 - Metrics: known resource names are kept, often renamed (`service`, `env`, `pod_name`). Scope and signal tags are both sent, so the metric has `service.name`, `team` and `environment` twice each.
 - `environment` is not a name Datadog knows, so it does not become `env`.
+- Traces: the agent cleans up the span's `service`, so `app(test)` becomes `app_test`: `(` turns into `_` and the trailing `)` is dropped. The `service.name` attribute keeps its value as sent. What the backend does to the other values is unknown.
 
 ## Honeycomb
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | not found in source | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` |
-| resource `team=payments` | not found in source | lost, `team=cart` | lost, `team=cart` |
-| resource `environment=prod` | not found in source | lost, `environment=canary` | lost, `environment=canary` |
-| scope `service.name=cart-lib` | not found in source | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` |
-| scope `team=platform` | not found in source | lost, `team=cart` | lost, `team=cart` |
-| scope `environment=test` | not found in source | lost, `environment=canary` | lost, `environment=canary` |
-| signal `service.name=cart-worker` | not found in source | `service.name=cart-worker` | `service.name=cart-worker` |
-| signal `team=cart` | not found in source | `team=cart` | `team=cart` |
-| signal `environment=canary` | not found in source | `environment=canary` | `environment=canary` |
+| resource `service.name=app(prod)` | to be confirmed | lost, `service.name=app(test)` | lost, `service.name=app(test)` |
+| resource `team=ops(prod)` | to be confirmed | lost, `team=ops(test)` | lost, `team=ops(test)` |
+| resource `environment=prod` | to be confirmed | lost, `environment=test` | lost, `environment=test` |
+| scope `service.name=app(staging)` | to be confirmed | lost, `service.name=app(test)` | lost, `service.name=app(test)` |
+| scope `team=ops(staging)` | to be confirmed | lost, `team=ops(test)` | lost, `team=ops(test)` |
+| scope `environment=staging` | to be confirmed | lost, `environment=test` | lost, `environment=test` |
+| signal `service.name=app(test)` | to be confirmed | `service.name=app(test)` | `service.name=app(test)` |
+| signal `team=ops(test)` | to be confirmed | `team=ops(test)` | `team=ops(test)` |
+| signal `environment=test` | to be confirmed | `environment=test` | `environment=test` |
 
-- Metrics: no code for them was found in its library.
+- Metrics, **to be confirmed**: Honeycomb's open-source code has no metrics conversion; it runs in the closed backend. We will send the example input to Honeycomb's cloud and fill this column from what is stored.
 
 Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | - | `dataset=checkout` | `dataset=checkout` |
+| resource `service.name=app(prod)` | - | `dataset=app(prod)` | `dataset=app(prod)` |
 
 > **Not a field:** the dataset is the place the events are stored in.
 
@@ -307,15 +308,15 @@ Also available as:
 
 | Input | Metrics | Logs | Traces |
 |---|---|---|---|
-| resource `service.name=checkout` | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` | `service.name=checkout` |
-| resource `team=payments` | lost, `team=cart` | lost, `team=cart` | `team=payments` |
-| resource `environment=prod` | lost, `environment=canary` | lost, `environment=canary` | `environment=prod` |
-| scope `service.name=cart-lib` | lost, `service.name=cart-worker` | lost, `service.name=cart-worker` | lost |
-| scope `team=platform` | lost, `team=cart` | lost, `team=cart` | lost |
-| scope `environment=test` | lost, `environment=canary` | lost, `environment=canary` | lost |
-| signal `service.name=cart-worker` | `service.name=cart-worker` | `service.name=cart-worker` | `attributes.service.name=cart-worker` |
-| signal `team=cart` | `team=cart` | `team=cart` | `attributes.team=cart` |
-| signal `environment=canary` | `environment=canary` | `environment=canary` | `attributes.environment=canary` |
+| resource `service.name=app(prod)` | lost, `service.name=app(test)` | lost, `service.name=app(test)` | `service.name=app(prod)` |
+| resource `team=ops(prod)` | lost, `team=ops(test)` | lost, `team=ops(test)` | `team=ops(prod)` |
+| resource `environment=prod` | lost, `environment=test` | lost, `environment=test` | `environment=prod` |
+| scope `service.name=app(staging)` | lost, `service.name=app(test)` | lost, `service.name=app(test)` | lost |
+| scope `team=ops(staging)` | lost, `team=ops(test)` | lost, `team=ops(test)` | lost |
+| scope `environment=staging` | lost, `environment=test` | lost, `environment=test` | lost |
+| signal `service.name=app(test)` | `service.name=app(test)` | `service.name=app(test)` | `attributes.service.name=app(test)` |
+| signal `team=ops(test)` | `team=ops(test)` | `team=ops(test)` | `attributes.team=ops(test)` |
+| signal `environment=test` | `environment=test` | `environment=test` | `attributes.environment=test` |
 
 - This is the Splunk platform through the Collector's `splunk_hec` exporter. It shows what is sent, because Splunk is closed source.
 - The scope is never sent. If only the scope sets a key, it is lost with nothing in its place.

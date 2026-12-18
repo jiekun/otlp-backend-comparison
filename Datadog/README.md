@@ -16,22 +16,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -42,10 +42,10 @@ The same input is used in every project README, showing only the signals the pro
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   },
@@ -57,10 +57,10 @@ The same input is used in every project README, showing only the signals the pro
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -72,10 +72,10 @@ The same input is used in every project README, showing only the signals the pro
     "dataPoint": {
       "value": 42,
       "attributes": {
-        "service.name": "cart-worker",
-        "deployment.environment.name": "staging",
-        "environment": "canary",
-        "team": "cart",
+        "service.name": "app(test)",
+        "deployment.environment.name": "test",
+        "environment": "test",
+        "team": "ops(test)",
         "http.request.method": "POST"
       }
     }
@@ -85,15 +85,17 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
+
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
 
 ### Logs
 
@@ -102,15 +104,15 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
 ```json
 {
   "message": "cart updated",
-  "service": "checkout",
-  "ddtags": "service:checkout,version:1.4.2,service.instance.id:checkout-1,env:production,otel_source:datadog_agent",
+  "service": "app(prod)",
+  "ddtags": "service:app(prod),version:1.0(prod),service.instance.id:app-1,env:prod,otel_source:datadog_agent",
   "attributes": {
-    "service.name": "cart-lib",
-    "service.version": "0.9.0",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
-    "environment": "test",
-    "team": "platform",
+    "service.name": "app(staging)",
+    "service.version": "1.0(staging)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
+    "environment": "staging",
+    "team": "ops(staging)",
     "order.id": 42,
     "status": "INFO",
     "otel.severity_text": "INFO",
@@ -129,7 +131,7 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
 
 ```json
 {
-  "service": "cart-worker",
+  "service": "app_test",
   "name": "http.server.request",
   "resource": "POST /cart",
   "type": "web",
@@ -137,14 +139,14 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
   "spanID": 13235353014750950193,
   "duration": 50000000,
   "meta": {
-    "env": "staging",
-    "version": "1.4.2",
-    "deployment.environment.name": "staging",
-    "service.name": "cart-lib",
-    "service.version": "0.9.0",
-    "service.instance.id": "checkout-1",
-    "environment": "test",
-    "team": "platform",
+    "env": "test",
+    "version": "1.0(prod)",
+    "deployment.environment.name": "test",
+    "service.name": "app(staging)",
+    "service.version": "1.0(staging)",
+    "service.instance.id": "app-1",
+    "environment": "staging",
+    "team": "ops(staging)",
     "http.method": "POST",
     "http.route": "/cart",
     "span.kind": "server",
@@ -158,7 +160,7 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
 }
 ```
 
-The payload around the span also has its own `env`, which is `production`, from the resource only.
+The payload around the span also has its own `env`, which is `prod`, from the resource only.
 
 ### Metrics
 
@@ -167,21 +169,21 @@ The payload around the span also has its own `env`, which is `production`, from 
   "metric": "http.server.requests",
   "type": "count",
   "tags": [
-    "service.name:cart-worker",
-    "deployment.environment.name:staging",
-    "environment:canary",
-    "team:cart",
+    "service.name:app(test)",
+    "deployment.environment.name:test",
+    "environment:test",
+    "team:ops(test)",
     "http.request.method:POST",
-    "service:checkout",
-    "version:1.4.2",
-    "service.instance.id:checkout-1",
-    "env:production",
+    "service:app(prod)",
+    "version:1.0(prod)",
+    "service.instance.id:app-1",
+    "env:prod",
     "instrumentation_scope:github.com/acme/cart-lib",
     "instrumentation_scope_version:0.9.0",
-    "service.name:cart-lib",
-    "service.version:0.9.0",
-    "environment:test",
-    "team:platform"
+    "service.name:app(staging)",
+    "service.version:1.0(staging)",
+    "environment:staging",
+    "team:ops(staging)"
   ]
 }
 ```
@@ -192,17 +194,18 @@ The Agent turns cumulative counters into differences, so the value sent is the c
 
 | Key | Logs | Traces | Metrics |
 |---|---|---|---|
-| service | **`checkout`** | **`cart-worker`** | `service:checkout` |
-| `service.name` | `cart-lib` (scope) | `cart-lib` (scope) | `service.name:cart-worker` and `service.name:cart-lib` |
-| env | `production` | **`staging`** on the span, `production` on the payload | `env:production` and `deployment.environment.name:staging` |
-| `environment` | `test` (scope) | `test` (scope) | `environment:canary` and `environment:test`; `prod` is dropped |
-| `service.version` | `0.9.0` (scope); tag `version` is `1.4.2` | `0.9.0` (scope); `version` is `1.4.2` | `service.version:0.9.0` and `version:1.4.2` |
-| `team` | `platform` (scope) | `platform` (scope) | `team:cart` and `team:platform`; `payments` is dropped |
+| service | **`app(prod)`** | **`app_test`**, from `app(test)` | `service:app(prod)` |
+| `service.name` | `app(staging)` (scope) | `app(staging)` (scope) | `service.name:app(test)` and `service.name:app(staging)` |
+| env | `prod` | **`test`** on the span, `prod` on the payload | `env:prod` and `deployment.environment.name:test` |
+| `environment` | `staging` (scope) | `staging` (scope) | `environment:test` and `environment:staging`; `prod` is dropped |
+| `service.version` | `1.0(staging)` (scope); tag `version` is `1.0(prod)` | `1.0(staging)` (scope); `version` is `1.0(prod)` | `service.version:1.0(staging)` and `version:1.0(prod)` |
+| `team` | `ops(staging)` (scope) | `ops(staging)` (scope) | `team:ops(test)` and `team:ops(staging)`; `ops(prod)` is dropped |
 
 - **The same input gives a different `service` for logs and traces.** Logs use the resource first, traces use the span first. The link between them breaks inside one product.
-- **`service` and `service.name` disagree.** The `service` field never reads the scope, but the scope's `service.name` is written as a plain attribute on top. So a log has `service:checkout` next to `service.name:cart-lib`, and a span `service:cart-worker` next to `service.name:cart-lib`.
+- **`service` and `service.name` disagree.** The `service` field never reads the scope, but the scope's `service.name` is written as a plain attribute on top. So a log has `service:app(prod)` next to `service.name:app(staging)`, and a span `service:app_test` next to `service.name:app(staging)`.
 - `environment` is not a name Datadog knows, so it does not become `env`. It is treated like `team`.
-- Lost values: `cart-worker` and `staging` in logs; `checkout` in the span itself; `cart` and `payments` for `team`, and `canary` and `prod` for `environment`, in both.
+- **The span's `service` is cleaned up:** `app(test)` becomes `app_test`, because `(` and `)` are not allowed in a Datadog service name. The `service.name` attributes and the log and metric values are sent as they are. [transform.go:82](https://github.com/DataDog/datadog-agent/blob/0c641fd4f517da9b91db393edae978b138a2d30d/pkg/trace/transform/transform.go#L82), [normalize.go:81-96](https://github.com/DataDog/datadog-agent/blob/0c641fd4f517da9b91db393edae978b138a2d30d/pkg/trace/traceutil/normalize/normalize.go#L81-L96)
+- Lost values: `app(test)` (as `service.name`) and `test` in logs; `app(prod)` in the span itself; `ops(test)` and `ops(prod)` for `team`, and `test` and `prod` for `environment`, in both.
 - The scope overwrites the rest in logs and traces, which is easy to miss because the trace code says only that span beats resource.
 - What Datadog's closed backend does next, such as merging duplicate tags, is unknown.
 

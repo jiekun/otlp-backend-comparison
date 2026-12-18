@@ -20,22 +20,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -46,10 +46,10 @@ The same input is used in every project README, showing only the signals the pro
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   }
@@ -58,15 +58,17 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
+
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
 
 ### Elasticsearch output
 
@@ -83,11 +85,11 @@ Index `fluent-bit`:
 
 | Key | Value kept | Lost |
 |---|---|---|
-| `service.name` | - | `checkout`, `cart-lib`, `cart-worker` |
-| `deployment.environment.name` | - | `production`, `staging` |
-| `environment` | - | `prod`, `test`, `canary` |
-| `service.version` | - | `1.4.2`, `0.9.0` |
-| `team` | - | `payments`, `platform`, `cart` |
+| `service.name` | - | `app(prod)`, `app(staging)`, `app(test)` |
+| `deployment.environment.name` | - | `prod`, `test` |
+| `environment` | - | `prod`, `staging`, `test` |
+| `service.version` | - | `1.0(prod)`, `1.0(staging)` |
+| `team` | - | `ops(prod)`, `ops(staging)`, `ops(test)` |
 | trace and span ID, severity | - | all |
 
 - **There is no conflict because nothing is kept.** Only the body and the time are sent.
@@ -125,7 +127,7 @@ The script copies whole levels and names no attribute, so nobody has to know in 
 | Setup | Stored | Which value wins? |
 |---|---|---|
 | No script (default) | no `team` | none, all three are lost |
-| Script above | `resource.attributes.team=payments`, `scope.attributes.team=platform`, `attributes.team=cart` | no conflict, all kept |
+| Script above | `resource.attributes.team=ops(prod)`, `scope.attributes.team=ops(staging)`, `attributes.team=ops(test)` | no conflict, all kept |
 | Script that merges all levels into one flat list | one `team` | the level the script copies last; the others are lost without a warning |
 
 Source: 5 arguments [lua.c:246-249](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/filter_lua/lua.c#L246-L249), values passed to the script [lua.c:559-575](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/plugins/filter_lua/lua.c#L559-L575), IDs held as raw bytes [flb_opentelemetry_logs_proto.c:421-439](https://github.com/fluent/fluent-bit/blob/e7117a6d3b8dbec1bc51e73d56793377e80e5fc1/src/opentelemetry/flb_opentelemetry_logs_proto.c#L421-L439)
@@ -136,11 +138,11 @@ The request sent on has the same resource, scope and log record as the input abo
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 | trace and span ID, severity | - | - | sent |
 
 - The input keeps resource and scope in a group record and the log attributes in metadata under `otlp`. This output reads both back.

@@ -168,7 +168,7 @@ This is the Agent. Logs over OTLP are **off** by default; metrics and traces are
 
 ### Honeycomb
 
-This is Husky, the translation library. Metrics were not found in it.
+This is Husky, the translation library. Metrics were not found in it: they are converted in Honeycomb's closed backend. **To be confirmed** by sending data to Honeycomb's cloud.
 
 - **Default:** one flat event. Names unchanged, no level prefix. Scope name and version become `library.name` and `library.version`. [common.go:413-436](https://github.com/honeycombio/husky/blob/d378587f3ce29edec8b3a8b6a08e934fd73a27b4/otlp/common.go#L413-L436)
 - IDs are named `trace.trace_id`, and `trace.span_id` for spans. For logs the span ID goes to `trace.parent_id`. [logs.go:70-77](https://github.com/honeycombio/husky/blob/d378587f3ce29edec8b3a8b6a08e934fd73a27b4/otlp/logs.go#L70-L77)
@@ -198,3 +198,4 @@ Send one record per signal with `service.name`, `team` and `environment` set dif
 - Datadog: scope overwriting span and log values, and `service` vs `service.name` when the scope sets `service.name`.
 - Elasticsearch: short name returning the resource value.
 - Prometheus vs Mimir: different names for the same metric.
+- Honeycomb metrics (cloud): names, and which of the three values is kept. Fills the "to be confirmed" column in [COMPARISON.md](COMPARISON.md#honeycomb).

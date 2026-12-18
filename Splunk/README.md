@@ -20,22 +20,22 @@ The same input is used in every project README, showing only the signals the pro
 {
   "resource": {
     "attributes": {
-      "service.name": "checkout",
-      "service.version": "1.4.2",
-      "service.instance.id": "checkout-1",
-      "deployment.environment.name": "production",
+      "service.name": "app(prod)",
+      "service.version": "1.0(prod)",
+      "service.instance.id": "app-1",
+      "deployment.environment.name": "prod",
       "environment": "prod",
-      "team": "payments"
+      "team": "ops(prod)"
     }
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
-      "service.name": "cart-lib",
-      "service.version": "0.9.0",
-      "environment": "test",
-      "team": "platform"
+      "service.name": "app(staging)",
+      "service.version": "1.0(staging)",
+      "environment": "staging",
+      "team": "ops(staging)"
     }
   },
   "logRecord": {
@@ -46,10 +46,10 @@ The same input is used in every project README, showing only the signals the pro
     "traceId": "0af7651916cd43dd8448eb211c80319c",
     "spanId": "b7ad6b7169203331",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "order.id": 42
     }
   },
@@ -61,10 +61,10 @@ The same input is used in every project README, showing only the signals the pro
     "startTime": "2025-10-09T08:53:20Z",
     "duration": "50ms",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     }
@@ -76,10 +76,10 @@ The same input is used in every project README, showing only the signals the pro
     "dataPoint": {
       "value": 42,
       "attributes": {
-        "service.name": "cart-worker",
-        "deployment.environment.name": "staging",
-        "environment": "canary",
-        "team": "cart",
+        "service.name": "app(test)",
+        "deployment.environment.name": "test",
+        "environment": "test",
+        "team": "ops(test)",
         "http.request.method": "POST"
       }
     }
@@ -89,15 +89,17 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
-| `deployment.environment.name` | `production` | - | `staging` |
-| `environment` | `prod` | `test` | `canary` |
-| `service.version` | `1.4.2` | `0.9.0` | - |
-| `team` | `payments` | `platform` | `cart` |
+| `service.name` | `app(prod)` | `app(staging)` | `app(test)` |
+| `deployment.environment.name` | `prod` | - | `test` |
+| `environment` | `prod` | `staging` | `test` |
+| `service.version` | `1.0(prod)` | `1.0(staging)` | - |
+| `team` | `ops(prod)` | `ops(staging)` | `ops(test)` |
 
 Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
 
-Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows.
+
+**Every value names its level:** `prod` means the resource, `staging` the scope and `test` the record. So `app(test)` is the service name from the record, and `ops(prod)` is the team from the resource. `environment` and `deployment.environment.name` follow the same rule; they are different keys.
 
 ### Logs
 
@@ -111,12 +113,12 @@ Three keys are set on all three levels: `service.name`, a well-known key that ma
     "span_id": "b7ad6b7169203331",
     "otel.log.severity.text": "INFO",
     "otel.log.severity.number": 9,
-    "service.name": "cart-worker",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart",
+    "service.name": "app(test)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)",
     "order.id": 42
   }
 }
@@ -134,10 +136,10 @@ Three keys are set on all three levels: `service.name`, a well-known key that ma
     "parent_span_id": "",
     "name": "POST /cart",
     "attributes": {
-      "service.name": "cart-worker",
-      "deployment.environment.name": "staging",
-      "environment": "canary",
-      "team": "cart",
+      "service.name": "app(test)",
+      "deployment.environment.name": "test",
+      "environment": "test",
+      "team": "ops(test)",
       "http.request.method": "POST",
       "http.route": "/cart"
     },
@@ -150,12 +152,12 @@ Three keys are set on all three levels: `service.name`, a well-known key that ma
     "start_time": 1760000000000000000
   },
   "fields": {
-    "service.name": "checkout",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "production",
+    "service.name": "app(prod)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "prod",
     "environment": "prod",
-    "team": "payments"
+    "team": "ops(prod)"
   }
 }
 ```
@@ -170,12 +172,12 @@ Three keys are set on all three levels: `service.name`, a well-known key that ma
   "fields": {
     "metric_name:http.server.requests": 42,
     "metric_type": "Sum",
-    "service.name": "cart-worker",
-    "service.version": "1.4.2",
-    "service.instance.id": "checkout-1",
-    "deployment.environment.name": "staging",
-    "environment": "canary",
-    "team": "cart",
+    "service.name": "app(test)",
+    "service.version": "1.0(prod)",
+    "service.instance.id": "app-1",
+    "deployment.environment.name": "test",
+    "environment": "test",
+    "team": "ops(test)",
     "http.request.method": "POST"
   }
 }
@@ -185,16 +187,16 @@ Three keys are set on all three levels: `service.name`, a well-known key that ma
 
 | Key | Logs and metrics | Traces |
 |---|---|---|
-| `service.name` | `cart-worker`; `checkout` and `cart-lib` are lost | field `checkout`, span `attributes` has `cart-worker`; `cart-lib` is lost |
-| `deployment.environment.name` | `staging`; `production` is lost | field `production`, span `attributes` has `staging` |
-| `environment` | `canary`; `prod` and `test` are lost | field `prod`, span `attributes` has `canary`; `test` is lost |
-| `service.version` | `1.4.2`; the scope value `0.9.0` is lost | field `1.4.2`; the scope value `0.9.0` is lost |
-| `team` | `cart`; `payments` and `platform` are lost | field `payments`, span `attributes` has `cart`; `platform` is lost |
+| `service.name` | `app(test)`; `app(prod)` and `app(staging)` are lost | field `app(prod)`, span `attributes` has `app(test)`; `app(staging)` is lost |
+| `deployment.environment.name` | `test`; `prod` is lost | field `prod`, span `attributes` has `test` |
+| `environment` | `test`; `prod` and `staging` are lost | field `prod`, span `attributes` has `test`; `staging` is lost |
+| `service.version` | `1.0(prod)`; the scope value `1.0(staging)` is lost | field `1.0(prod)`; the scope value `1.0(staging)` is lost |
+| `team` | `ops(test)`; `ops(prod)` and `ops(staging)` are lost | field `ops(prod)`, span `attributes` has `ops(test)`; `ops(staging)` is lost |
 
 - **The scope is never sent**: not its name, version or attributes.
 - **Logs and metrics merge** resource and record into one flat list, and the record wins.
 - **Traces keep them apart:** resource attributes are in `fields`, span attributes stay inside the event.
-- So the same field means different things: `service.name` is `cart-worker` on logs and metrics, but `checkout` on traces.
+- So the same field means different things: `service.name` is `app(test)` on logs and metrics, but `app(prod)` on traces.
 - Dots in names are kept. Trace ID and span ID are named `trace_id` and `span_id` in logs and traces.
 - `host.name` becomes `host`. Without it, `host` is `unknown`.
 - A log without a body is not sent. Exponential histograms are not sent.
@@ -204,5 +206,5 @@ Source: logs [logs_to_splunk.go:25-97](https://github.com/open-telemetry/opentel
 
 ## Splunk Observability Cloud
 
-- **Metrics:** the `signalfx` exporter sends resource and data point attributes as one list of dimensions. It does not remove duplicates, so `team` is sent twice: `payments`, then `cart`. Which one the backend keeps is unknown. The scope is lost. [from_metrics.go:39-56](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/signalfx/from_metrics.go#L39-L56), [from_metrics.go:260-275](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/signalfx/from_metrics.go#L260-L275)
+- **Metrics:** the `signalfx` exporter sends resource and data point attributes as one list of dimensions. It does not remove duplicates, so `team` is sent twice: `ops(prod)`, then `ops(test)`. Which one the backend keeps is unknown. The scope is lost. [from_metrics.go:39-56](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/signalfx/from_metrics.go#L39-L56), [from_metrics.go:260-275](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/1aeb44ed34affbfe6c6dcd4ab3774aa5e6badae2/pkg/translator/signalfx/from_metrics.go#L260-L275)
 - **Traces and logs:** not read.

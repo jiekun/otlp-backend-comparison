@@ -81,7 +81,7 @@ target_info{env_id="R", job="...", instance="..."} 1
 | Scope, promoted | Own names with `otel_scope_` prefix |
 | `a.b` and `a_b` on the same level | Merged: `a_b="one;two"` |
 
-Comparison with the other projects: [COMPARISON.md](../COMPARISON.md).
+Comparison with the other projects: [SUMMARY.md](../SUMMARY.md) and [COMPARISON.md](../COMPARISON.md).
 
 ## Worked example: same attribute on several layers
 
@@ -99,6 +99,7 @@ The same input is used in every project README, showing only the signals the pro
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -106,7 +107,9 @@ The same input is used in every project README, showing only the signals the pro
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
@@ -119,6 +122,7 @@ The same input is used in every project README, showing only the signals the pro
       "attributes": {
         "service.name": "cart-worker",
         "deployment.environment.name": "staging",
+        "environment": "canary",
         "team": "cart",
         "http.request.method": "POST"
       }
@@ -129,32 +133,36 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 
-Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
+
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
 
 ### Metrics
 
 ```text
 http_server_requests_total{
   job="checkout", instance="checkout-1",
-  service_name="cart-worker", deployment_environment_name="staging", team="cart",
+  service_name="cart-worker", deployment_environment_name="staging", environment="canary", team="cart",
   http_request_method="POST"
 } 42
 
 target_info{
   job="checkout", instance="checkout-1",
-  deployment_environment_name="production", service_version="1.4.2", team="payments"
+  deployment_environment_name="production", environment="prod", service_version="1.4.2", team="payments"
 } 1
 ```
 
 | Key | On the metric | On `target_info` | Lost |
 |---|---|---|---|
-| `service.name` | `service_name="cart-worker"` | `job="checkout"` (on both) | - |
+| `service.name` | `service_name="cart-worker"` | `job="checkout"` (on both) | scope `cart-lib` |
 | `deployment.environment.name` | `staging` | `production` | - |
+| `environment` | `canary` | `prod` | scope `test` |
 | `service.version` | - | `1.4.2` | scope `0.9.0` |
 | `team` | `cart` | `payments` | scope `platform` |
 

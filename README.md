@@ -5,7 +5,8 @@ How do observability projects and vendors convert OTLP data, and can signals sti
 ## Layout
 
 - `HISTORY.md`: goal, decisions, findings so far and next steps. Start here.
-- `COMPARISON.md`: default mapping and conflict rules for every project.
+- `SUMMARY.md`: default mapping and conflict rules for every project, with main findings.
+- `COMPARISON.md`: one example input and how each vendor stores it, one table per vendor.
 - `<Brand>/`: cloned source code, one folder per brand (not committed).
 - `<Brand>/otel-collector/`: symlinks to that brand's components in the OpenTelemetry Collector repo. They only resolve after cloning.
 - `repos.txt`: the projects and the exact commits the findings refer to.

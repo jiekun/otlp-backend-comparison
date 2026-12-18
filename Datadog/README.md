@@ -2,7 +2,7 @@
 
 This covers the Datadog Agent: what it sends to Datadog, not how the closed backend stores it.
 
-Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+Defaults and conflict rules of all projects: [SUMMARY.md](../SUMMARY.md). Stored values side by side: [COMPARISON.md](../COMPARISON.md).
 
 ## Worked example: same attribute on several layers
 
@@ -20,6 +20,7 @@ The same input is used in every project README, showing only the signals the pro
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -27,7 +28,9 @@ The same input is used in every project README, showing only the signals the pro
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
@@ -41,6 +44,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "order.id": 42
     }
@@ -55,6 +59,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "http.request.method": "POST",
       "http.route": "/cart"
@@ -69,6 +74,7 @@ The same input is used in every project README, showing only the signals the pro
       "attributes": {
         "service.name": "cart-worker",
         "deployment.environment.name": "staging",
+        "environment": "canary",
         "team": "cart",
         "http.request.method": "POST"
       }
@@ -79,12 +85,15 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 
-Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
+
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
 
 ### Logs
 
@@ -96,10 +105,11 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
   "service": "checkout",
   "ddtags": "service:checkout,version:1.4.2,service.instance.id:checkout-1,env:production,otel_source:datadog_agent",
   "attributes": {
-    "service.name": "checkout",
+    "service.name": "cart-lib",
     "service.version": "0.9.0",
     "service.instance.id": "checkout-1",
     "deployment.environment.name": "production",
+    "environment": "test",
     "team": "platform",
     "order.id": 42,
     "status": "INFO",
@@ -130,8 +140,10 @@ OTLP logs are off by default in the Agent. This is the result once they are enab
     "env": "staging",
     "version": "1.4.2",
     "deployment.environment.name": "staging",
+    "service.name": "cart-lib",
     "service.version": "0.9.0",
     "service.instance.id": "checkout-1",
+    "environment": "test",
     "team": "platform",
     "http.method": "POST",
     "http.route": "/cart",
@@ -157,6 +169,7 @@ The payload around the span also has its own `env`, which is `production`, from 
   "tags": [
     "service.name:cart-worker",
     "deployment.environment.name:staging",
+    "environment:canary",
     "team:cart",
     "http.request.method:POST",
     "service:checkout",
@@ -165,7 +178,9 @@ The payload around the span also has its own `env`, which is `production`, from 
     "env:production",
     "instrumentation_scope:github.com/acme/cart-lib",
     "instrumentation_scope_version:0.9.0",
+    "service.name:cart-lib",
     "service.version:0.9.0",
+    "environment:test",
     "team:platform"
   ]
 }
@@ -177,13 +192,17 @@ The Agent turns cumulative counters into differences, so the value sent is the c
 
 | Key | Logs | Traces | Metrics |
 |---|---|---|---|
-| service | **`checkout`** | **`cart-worker`** | `service:checkout` and `service.name:cart-worker` |
+| service | **`checkout`** | **`cart-worker`** | `service:checkout` |
+| `service.name` | `cart-lib` (scope) | `cart-lib` (scope) | `service.name:cart-worker` and `service.name:cart-lib` |
 | env | `production` | **`staging`** on the span, `production` on the payload | `env:production` and `deployment.environment.name:staging` |
+| `environment` | `test` (scope) | `test` (scope) | `environment:canary` and `environment:test`; `prod` is dropped |
 | `service.version` | `0.9.0` (scope); tag `version` is `1.4.2` | `0.9.0` (scope); `version` is `1.4.2` | `service.version:0.9.0` and `version:1.4.2` |
 | `team` | `platform` (scope) | `platform` (scope) | `team:cart` and `team:platform`; `payments` is dropped |
 
 - **The same input gives a different `service` for logs and traces.** Logs use the resource first, traces use the span first. The link between them breaks inside one product.
-- Lost values: `cart-worker` and `staging` in logs; `checkout` in the span itself; `cart` and `payments` for `team` in both.
+- **`service` and `service.name` disagree.** The `service` field never reads the scope, but the scope's `service.name` is written as a plain attribute on top. So a log has `service:checkout` next to `service.name:cart-lib`, and a span `service:cart-worker` next to `service.name:cart-lib`.
+- `environment` is not a name Datadog knows, so it does not become `env`. It is treated like `team`.
+- Lost values: `cart-worker` and `staging` in logs; `checkout` in the span itself; `cart` and `payments` for `team`, and `canary` and `prod` for `environment`, in both.
 - The scope overwrites the rest in logs and traces, which is easy to miss because the trace code says only that span beats resource.
 - What Datadog's closed backend does next, such as merging duplicate tags, is unknown.
 

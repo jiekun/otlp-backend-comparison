@@ -6,7 +6,7 @@ Fluent Bit has no storage of its own, so this shows what it sends on. It covers 
 
 Use the OTLP output if the backend accepts OTLP: it keeps every attribute. The Elasticsearch output drops them all.
 
-Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+Defaults and conflict rules of all projects: [SUMMARY.md](../SUMMARY.md). Stored values side by side: [COMPARISON.md](../COMPARISON.md).
 
 ## Worked example: same attribute on several layers
 
@@ -24,6 +24,7 @@ The same input is used in every project README, showing only the signals the pro
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -31,7 +32,9 @@ The same input is used in every project README, showing only the signals the pro
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
@@ -45,6 +48,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "order.id": 42
     }
@@ -54,12 +58,15 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 
-Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
+
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
 
 ### Elasticsearch output
 
@@ -76,8 +83,9 @@ Index `fluent-bit`:
 
 | Key | Value kept | Lost |
 |---|---|---|
-| `service.name` | - | `checkout`, `cart-worker` |
+| `service.name` | - | `checkout`, `cart-lib`, `cart-worker` |
 | `deployment.environment.name` | - | `production`, `staging` |
+| `environment` | - | `prod`, `test`, `canary` |
 | `service.version` | - | `1.4.2`, `0.9.0` |
 | `team` | - | `payments`, `platform`, `cart` |
 | trace and span ID, severity | - | all |
@@ -112,7 +120,7 @@ function keep_levels(tag, ts, group, metadata, record)
 end
 ```
 
-The script copies whole levels and names no attribute, so nobody has to know in advance which fields conflict. For `team` set on all three levels:
+The script copies whole levels and names no attribute, so nobody has to know in advance which fields conflict. For `team` set on all three levels (`service.name` and `environment` work the same way):
 
 | Setup | Stored | Which value wins? |
 |---|---|---|
@@ -128,8 +136,9 @@ The request sent on has the same resource, scope and log record as the input abo
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 | trace and span ID, severity | - | - | sent |

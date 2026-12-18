@@ -2,7 +2,7 @@
 
 This covers the OTLP endpoint built into Elasticsearch (`/_otlp/v1/logs`, `/traces`, `/metrics`), not the Collector exporter.
 
-Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+Defaults and conflict rules of all projects: [SUMMARY.md](../SUMMARY.md). Stored values side by side: [COMPARISON.md](../COMPARISON.md).
 
 ## Worked example: same attribute on several layers
 
@@ -20,6 +20,7 @@ The same input is used in every project README, showing only the signals the pro
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -27,7 +28,9 @@ The same input is used in every project README, showing only the signals the pro
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
@@ -41,6 +44,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "order.id": 42
     }
@@ -55,6 +59,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "http.request.method": "POST",
       "http.route": "/cart"
@@ -69,6 +74,7 @@ The same input is used in every project README, showing only the signals the pro
       "attributes": {
         "service.name": "cart-worker",
         "deployment.environment.name": "staging",
+        "environment": "canary",
         "team": "cart",
         "http.request.method": "POST"
       }
@@ -79,12 +85,15 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 
-Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
+
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
 
 Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `metrics-generic.otel-default`.
 
@@ -108,6 +117,7 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -115,13 +125,16 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
   "attributes": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart",
     "order.id": 42
   },
@@ -152,6 +165,7 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -159,13 +173,16 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
   "attributes": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart",
     "http.request.method": "POST",
     "http.route": "/cart"
@@ -189,6 +206,7 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -196,13 +214,16 @@ Index names are `logs-generic.otel-default`, `traces-generic.otel-default` and `
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
   "attributes": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart",
     "http.request.method": "POST"
   },
@@ -220,8 +241,9 @@ The same for all three signals:
 
 | Key | `resource.attributes.<key>` | `scope.attributes.<key>` | `attributes.<key>` | Short name `<key>` |
 |---|---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` | `checkout` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` | `checkout` |
 | `deployment.environment.name` | `production` | - | `staging` | `production` |
+| `environment` | `prod` | `test` | `canary` | `prod` |
 | `service.version` | `1.4.2` | `0.9.0` | - | `1.4.2` |
 | `team` | `payments` | `platform` | `cart` | `payments` |
 

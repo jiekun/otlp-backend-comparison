@@ -21,7 +21,7 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - [x] Repos cloned and grouped by brand
 - [x] Fluent Bit investigated and scoped
 - [x] Prometheus source reading: see `Prometheus/README.md`
-- [x] Default mapping and attribute conflicts for all projects: see `COMPARISON.md`
+- [x] Default mapping and attribute conflicts for all projects: see `SUMMARY.md`. Stored values for one input, per vendor: `COMPARISON.md`
 - [x] Worked example (one shared input, output per signal) in every `<Brand>/README.md`. Read from source, not tested. **Waiting for review**; after approval, summarise into the root `README.md`
 - [ ] **Next: full comparison table across all projects, with a source reference per cell** (proposed, not started)
 - [ ] Later: design the bench, then add Docker Compose files under `deployment/` so anyone can reproduce it
@@ -39,6 +39,8 @@ Suggested first fields: `trace_id`, `span_id`, `service.name`, `k8s.pod.name`, `
 - Splunk added 2026-12-17 at the user's request: the Splunk platform through `splunk_hec`, because that one exporter covers all three signals. Splunk Observability Cloud is only noted (metrics).
 - ClickHouse server and HyperDX are not cloned: the conversion is in `clickhouseexporter`.
 
+- 2026-12-18: the example input sets `service.name` (well-known), `team` and `environment` (custom) on all three levels, each with a different value. `environment` is a plain custom key, separate from `deployment.environment.name`, which stays on resource and record only.
+- 2026-12-18: `COMPARISON.md` holds only the example input, how to read the tables, and one table per vendor. The overview, findings and per-project rules moved to `SUMMARY.md`.
 - Source-reading phase: read code only, do not build or run anything. Verify later in the bench.
 - Two questions for every project: the default OTLP mapping without extra flags, and what happens when resource, scope and record attributes conflict.
 - Per-brand findings go in `<Brand>/README.md`, with links to the source.

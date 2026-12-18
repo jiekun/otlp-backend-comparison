@@ -2,7 +2,7 @@
 
 This covers the SigNoz OTel Collector, which writes to ClickHouse. The write side only.
 
-Defaults and conflict rules of all projects: [COMPARISON.md](../COMPARISON.md).
+Defaults and conflict rules of all projects: [SUMMARY.md](../SUMMARY.md). Stored values side by side: [COMPARISON.md](../COMPARISON.md).
 
 ## Worked example: same attribute on several layers
 
@@ -20,6 +20,7 @@ The same input is used in every project README, showing only the signals the pro
       "service.version": "1.4.2",
       "service.instance.id": "checkout-1",
       "deployment.environment.name": "production",
+      "environment": "prod",
       "team": "payments"
     }
   },
@@ -27,7 +28,9 @@ The same input is used in every project README, showing only the signals the pro
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
@@ -41,6 +44,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "order.id": 42
     }
@@ -55,6 +59,7 @@ The same input is used in every project README, showing only the signals the pro
     "attributes": {
       "service.name": "cart-worker",
       "deployment.environment.name": "staging",
+      "environment": "canary",
       "team": "cart",
       "http.request.method": "POST",
       "http.route": "/cart"
@@ -69,6 +74,7 @@ The same input is used in every project README, showing only the signals the pro
       "attributes": {
         "service.name": "cart-worker",
         "deployment.environment.name": "staging",
+        "environment": "canary",
         "team": "cart",
         "http.request.method": "POST"
       }
@@ -79,12 +85,15 @@ The same input is used in every project README, showing only the signals the pro
 
 | Key | Resource | Scope | Record |
 |---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` |
 | `deployment.environment.name` | `production` | - | `staging` |
+| `environment` | `prod` | `test` | `canary` |
 | `service.version` | `1.4.2` | `0.9.0` | - |
 | `team` | `payments` | `platform` | `cart` |
 
-Why these on the scope: a library can put its own version in `service.version`, and its owning team in `team`. `team` is the only key set on all three.
+Why these on the scope: a shared library can put its own name in `service.name`, its own version in `service.version`, and its owning team and environment in `team` and `environment`.
+
+Three keys are set on all three levels: `service.name`, a well-known key that many backends treat specially, and `team` and `environment`, custom keys that no backend knows. `environment` is not `deployment.environment.name`: it has its own values, so the two are never mixed up.
 
 ### Logs
 
@@ -103,17 +112,21 @@ Table `distributed_logs_v2`:
     "service.version": "1.4.2",
     "service.instance.id": "checkout-1",
     "deployment.environment.name": "production",
+    "environment": "prod",
     "team": "payments"
   },
   "scope_name": "github.com/acme/cart-lib",
   "scope_version": "0.9.0",
   "scope_string": {
+    "service.name": "cart-lib",
     "service.version": "0.9.0",
+    "environment": "test",
     "team": "platform"
   },
   "attributes_string": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart"
   },
   "attributes_number": {
@@ -136,19 +149,23 @@ Table `distributed_logs_v2`:
     "service.version": "1.4.2",
     "service.instance.id": "checkout-1",
     "deployment.environment.name": "production",
+    "environment": "prod",
     "team": "payments"
   },
   "scope": {
     "name": "github.com/acme/cart-lib",
     "version": "0.9.0",
     "attributes": {
+      "service.name": "cart-lib",
       "service.version": "0.9.0",
+      "environment": "test",
       "team": "platform"
     }
   },
   "attributes_string": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart",
     "http.request.method": "POST",
     "http.route": "/cart"
@@ -171,10 +188,13 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
     "service.version": "1.4.2",
     "service.instance.id": "checkout-1",
     "deployment.environment.name": "production",
+    "environment": "prod",
     "team": "payments"
   },
   "scope_attrs": {
+    "service.name": "cart-lib",
     "service.version": "0.9.0",
+    "environment": "test",
     "team": "platform",
     "__scope.name__": "github.com/acme/cart-lib",
     "__scope.version__": "0.9.0",
@@ -183,6 +203,7 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
   "attrs": {
     "service.name": "cart-worker",
     "deployment.environment.name": "staging",
+    "environment": "canary",
     "team": "cart",
     "http.request.method": "POST",
     "__temporality__": "Cumulative"
@@ -194,6 +215,7 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
     "__scope.version__": "0.9.0",
     "__temporality__": "Cumulative",
     "deployment.environment.name": "production",
+    "environment": "prod",
     "http.request.method": "POST",
     "service.instance.id": "checkout-1",
     "service.name": "checkout",
@@ -207,14 +229,15 @@ Table `distributed_time_series_v4`. The value `42` is in `distributed_samples_v4
 
 | Key | Resource | Scope | Record | Merged metric `labels` |
 |---|---|---|---|---|
-| `service.name` | `checkout` | - | `cart-worker` | `checkout` |
+| `service.name` | `checkout` | `cart-lib` | `cart-worker` | `checkout` |
 | `deployment.environment.name` | `production` | - | `staging` | `production` |
+| `environment` | `prod` | `test` | `canary` | `prod` |
 | `service.version` | `1.4.2` | `0.9.0` | - | `1.4.2` |
 | `team` | `payments` | `platform` | `cart` | `payments` |
 
 - Logs and traces keep every value in its own column.
 - Metrics also keep every value, but **the merged `labels` holds only the resource value** for a repeated key.
-- **`env` on metrics is empty here.** The code reads only the old name `deployment.environment`, not `deployment.environment.name`.
+- **`env` on metrics is empty here.** The code reads only the old name `deployment.environment`, not `deployment.environment.name` or `environment`.
 - Which value the SigNoz UI picks for a name without a level was not checked. That code is in another repo.
 
 Source: logs [exporter.go:625-637](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/exporter/clickhouselogsexporter/exporter.go#L625-L637), traces [clickhouse_exporter_v3.go:223-287](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/exporter/clickhousetracesexporter/clickhouse_exporter_v3.go#L223-L287), merge order [batch.go:115](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/exporter/signozclickhousemetrics/batch.go#L115) and [label.go:62-72](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/internal/common/fingerprint/label.go#L62-L72), `env` [exporter.go:987-990](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/exporter/signozclickhousemetrics/exporter.go#L987-L990), old name [exporter.go:33](https://github.com/SigNoz/signoz-otel-collector/blob/5e54ed67d9b989b520cf89c5c118816292cc2601/exporter/signozclickhousemetrics/exporter.go#L33)
